@@ -263,6 +263,18 @@ public sealed class UiDriver : IDisposable
         Thread.Sleep(150);
     }
 
+    /// <summary>Digita come AltGr (Ctrl+Alt premuti) caratteri come @ [ ] { } #: la tastiera italiana li produce così.</summary>
+    public void TypeAltGr(string text)
+    {
+        EnsureFocus();
+        foreach (var ch in text)
+        {
+            var seq = new[] { K(0x11, false), K(0x12, false), new INPUT { type = 1, u = new InputUnion { ki = new KEYBDINPUT { scan = ch, flags = 0x0004 } } }, new INPUT { type = 1, u = new InputUnion { ki = new KEYBDINPUT { scan = ch, flags = 0x0004 | 0x0002 } } }, K(0x12, true), K(0x11, true) };
+            SendInput((uint)seq.Length, seq, Marshal.SizeOf<INPUT>()); Thread.Sleep(40);
+        }
+        Thread.Sleep(150);
+    }
+
     /// <summary>Combinazione di tasti: Key("^c"), Key("{ENTER}"), Key("+{TAB}"). ^ Ctrl, + Maiusc, % Alt.</summary>
     public void Key(string spec)
     {
@@ -272,7 +284,7 @@ public sealed class UiDriver : IDisposable
         string rest = spec.TrimStart('^', '+', '%');
         vk = rest switch
         {
-            "{ENTER}" => 0x0D, "{TAB}" => 0x09, "{ESC}" => 0x1B, "{DEL}" => 0x2E, "{F2}" => 0x71, "{DOWN}" => 0x28, "{UP}" => 0x26, "{LEFT}" => 0x25, "{RIGHT}" => 0x27, "{HOME}" => 0x24, "{END}" => 0x23,
+            "{ENTER}" => 0x0D, "{TAB}" => 0x09, "{ESC}" => 0x1B, "{BACKSPACE}" => 0x08, "{DEL}" => 0x2E, "{F2}" => 0x71, "{DOWN}" => 0x28, "{UP}" => 0x26, "{LEFT}" => 0x25, "{RIGHT}" => 0x27, "{HOME}" => 0x24, "{END}" => 0x23,
             _ => (ushort)char.ToUpperInvariant(rest[0]),
         };
         var list = new List<INPUT>();
