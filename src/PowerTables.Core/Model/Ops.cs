@@ -430,6 +430,12 @@ public sealed partial class Workbook
                 Replace(Names, oldN); Replace(LocalNames, oldL);
                 for (int i = 0; i < oldP.Length && i < Sheets.Count; i++) Sheets[i].PrintArea = oldP[i];
             }
+            foreach (var sh in Sheets)   // regole di formattazione/convalida e collegamenti interni che nominano il foglio
+            {
+                foreach (var fe in sh.CondFmt.Concat(sh.DataVal).SelectMany(e => e.Descendants()).Where(x => x.Name.LocalName is "formula" or "formula1" or "formula2")) fe.Value = FormulaText.RenameSheet(fe.Value, from, to);
+                foreach (var lk in sh.Links) if ((string?)lk.Attribute("location") is { } loc) lk.SetAttributeValue("location", FormulaText.RenameSheet(loc, from, to));
+                sh.CfVersion++; sh.LayoutDirty = true;
+            }
             NamesDirty = true; InvalidateGraph(); _formulasChanged = true; FormulasChangedSinceOpen = true;
             foreach (var sh in Sheets) foreach (var kv in sh.Cells) if (kv.Value.F != null) _changed.Add((sh, kv.Key));
         }

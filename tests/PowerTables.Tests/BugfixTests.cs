@@ -331,4 +331,18 @@ public class BugfixTests
         string all = string.Concat(zz.Entries.Where(x => x.FullName.StartsWith("xl/worksheets/sheet")).Select(x => new StreamReader(x.Open()).ReadToEnd()));
         Assert.Contains("<xm:sqref>B4:B6</xm:sqref>", all); Assert.Contains("<xm:f>Altro!$A$3:$A$5</xm:f>", all);
     }
+
+    [Fact]
+    public void RenameSheetUpdatesRulesAndInternalLinks()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0]; var t = wb.AddSheet("Altro"); string n = s.Name;
+        t.DataVal.Add(Dv("list", "C1", $"{n}!$A$1:$A$3"));
+        t.Links.Add(new System.Xml.Linq.XElement((System.Xml.Linq.XNamespace)"http://schemas.openxmlformats.org/spreadsheetml/2006/main" + "hyperlink", new System.Xml.Linq.XAttribute("ref", "A1"), new System.Xml.Linq.XAttribute("location", $"{n}!B2")));
+        wb.RenameSheet(s, "Dati nuovi");
+        Assert.Equal("'Dati nuovi'!$A$1:$A$3", t.DataVal[0].Elements().First(e => e.Name.LocalName == "formula1").Value);
+        Assert.Equal("'Dati nuovi'!B2", (string?)t.Links[0].Attribute("location"));
+        wb.Undo();
+        Assert.Equal($"{n}!$A$1:$A$3", t.DataVal[0].Elements().First(e => e.Name.LocalName == "formula1").Value);
+        Assert.Equal($"{n}!B2", (string?)t.Links[0].Attribute("location"));
+    }
 }
