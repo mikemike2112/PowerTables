@@ -28,6 +28,20 @@ public class EngineBasicTests
     [InlineData("COUNTIF(A1:A3,\">5\")", 2.0)]
     public void Basics(string f, object expected) => Assert.Equal(expected, Calc(f));
 
+    [Theory]
+    [InlineData("SUM(A1:A3 A2:B2)", 20.0)]
+    [InlineData("A1:A3 A2:B2", 20.0)]
+    [InlineData("SUM(A1:A2 A2)+1", 21.0)]
+    [InlineData("SUM(A1:A2 B1:B2)", CellError.Null)]
+    [InlineData("SUM(A1:A3 Altro!A1)", CellError.Value)]
+    public void IntersectionOperator(string f, object expected)
+    {
+        var wb = new Workbook(); var s = wb.AddSheet("S"); wb.AddSheet("Altro");
+        wb.Do("t", () => { wb.SetValue(s, 1, 1, 10.0); wb.SetValue(s, 2, 1, 20.0); wb.SetValue(s, 3, 1, "x"); wb.SetFormula(s, 1, 3, f); });
+        Assert.Equal(expected, s.GetValue(1, 3));
+        Assert.Equal(f, FormulaText.ToDisplay(s.Get(1, 3).F!.Text));   // il testo con lo spazio si conserva
+    }
+
     [Fact] public void DivZero() => Assert.Equal(CellError.Div0, Calc("1/0"));
 
     [Fact]

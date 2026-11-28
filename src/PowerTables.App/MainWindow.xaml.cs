@@ -551,7 +551,16 @@ public partial class MainWindow : Window
     {
         var dlg = new OpenFileDialog { Filter = "CSV (*.csv;*.txt)|*.csv;*.txt|Tutti i file|*.*" };
         if (dlg.ShowDialog(this) != true) return;
-        try { Csv.Import(Wb, Cur, Csv.ReadFile(dlg.FileName)); }
+        try
+        {
+            string text = Csv.ReadFile(dlg.FileName);   // come Excel: i dati vanno in un foglio nuovo, quello corrente non si tocca
+            string nm = new string(Path.GetFileNameWithoutExtension(dlg.FileName).Where(ch => !"[]:*?/\\".Contains(ch)).ToArray()).Trim();
+            if (nm.Length > 31) nm = nm[..31];
+            Sheet sh;
+            try { sh = Wb.InsertSheet(nm.Length > 0 ? nm : null); } catch (ArgumentException) { sh = Wb.InsertSheet(); }   // ponytail: nome già usato/non valido → "FoglioN"
+            G.SwitchSheet(sh); RebuildSheetTabs();
+            Csv.Import(Wb, sh, text);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ThemedDialog.Notify(this, "Impossibile leggere il file CSV: " + ex.Message, DialogIcon.Error, "Importazione non riuscita"); }
     }
 

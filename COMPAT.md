@@ -41,7 +41,7 @@ Differenze di locale note (Excel italiano): conversione numero→testo e `TEXT` 
 la sintassi invariante (`1.5`, `TRUE`); `NUMBERVALUE` senza argomenti, `DATEVALUE` con date locali. I test evitano questi casi o li normalizzano.
 Le formule si digitano nella UI in sintassi inglese con la virgola (non nomi di funzione localizzati).
 
-Limiti del motore: niente intersezione/unione di riferimenti (spazio, virgola), riferimenti 3D, riferimenti strutturati; sistema di date 1904 letto/scritto ma le funzioni data usano sempre il 1900;
+Limiti del motore: intersezione con lo spazio supportata (stesso foglio, #NULL! se vuota; senza unione con la virgola), riferimenti 3D, riferimenti strutturati; sistema di date 1904 letto/scritto ma le funzioni data usano sempre il 1900;
 `MATCH`/`VLOOKUP` approssimati su dati non ordinati usano una ricerca binaria sui soli elementi dello stesso tipo (Excel su dati non ordinati ha comportamento non definito);
 cicli: le celle del ciclo valgono 0 e sono elencate (`Workbook.Cycles`), calcolo iterativo non supportato; nomi definiti solo globali/di foglio letti dal file ma non scritti se nuovi.
 

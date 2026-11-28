@@ -77,6 +77,7 @@ public sealed class Parser
     {
         if (IsOp("-") || IsOp("+")) { char op = Cur.Text[0]; _p++; return new UnaryNode(op, Unary()); }
         var n = Primary();
+        while (Cur.Kind is T.Ref or T.Name) n = new BinNode(" ", n, Primary());   // operatore di intersezione (spazio): due operandi di riferimento senza operatore in mezzo
         while (IsOp("%")) { _p++; n = new PercentNode(n); }
         return n;
     }

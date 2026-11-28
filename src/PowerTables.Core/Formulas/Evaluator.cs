@@ -171,6 +171,14 @@ public static class Evaluator
                 }
             case PercentNode p:
                 return Map1(Operand(Eval(p.X, cx), cx), cx, e => Ops.Arith("/", e, 100.0));
+            case BinNode { Op: " " } b:
+                {
+                    var l = Eval(b.L, cx); var r = Eval(b.R, cx);
+                    if (l is CellError) return l; if (r is CellError) return r;
+                    if (l is not RangeRef x || r is not RangeRef y || !ReferenceEquals(x.Sheet, y.Sheet)) return CellError.Value;
+                    int r1 = Math.Max(x.R1, y.R1), c1 = Math.Max(x.C1, y.C1), r2 = Math.Min(x.R2, y.R2), c2 = Math.Min(x.C2, y.C2);
+                    return r1 > r2 || c1 > c2 ? CellError.Null : new RangeRef(x.Sheet, r1, c1, r2, c2);
+                }
             case BinNode b:
                 {
                     var l = Operand(Eval(b.L, cx), cx);
