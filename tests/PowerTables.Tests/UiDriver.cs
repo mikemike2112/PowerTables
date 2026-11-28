@@ -263,16 +263,70 @@ public sealed class UiDriver : IDisposable
         Thread.Sleep(150);
     }
 
-    /// <summary>Digita come AltGr (Ctrl+Alt premuti) caratteri come @ [ ] { } #: la tastiera italiana li produce così.</summary>
+    [DllImport("user32.dll")] static extern short VkKeyScan(char ch);
+    /// <summary>Digita caratteri come farebbe la tastiera in uso: con la combinazione Ctrl+Alt (AltGr) se il layout la richiede per quel carattere (@ [ ] { } # sulla tastiera italiana), altrimenti con Maiusc o da solo.</summary>
     public void TypeAltGr(string text)
     {
         EnsureFocus();
         foreach (var ch in text)
         {
-            var seq = new[] { K(0x11, false), K(0x12, false), new INPUT { type = 1, u = new InputUnion { ki = new KEYBDINPUT { scan = ch, flags = 0x0004 } } }, new INPUT { type = 1, u = new InputUnion { ki = new KEYBDINPUT { scan = ch, flags = 0x0004 | 0x0002 } } }, K(0x12, true), K(0x11, true) };
-            SendInput((uint)seq.Length, seq, Marshal.SizeOf<INPUT>()); Thread.Sleep(40);
+            short r = VkKeyScan(ch);
+            var seq = new List<INPUT>();
+            if (r == -1) { seq.Add(new INPUT { type = 1, u = new InputUnion { ki = new KEYBDINPUT { scan = ch, flags = 0x0004 } } }); seq.Add(new INPUT { type = 1, u = new InputUnion { ki = new KEYBDINPUT { scan = ch, flags = 0x0006 } } }); }
+            else
+            {
+                ushort vk = (ushort)(r & 0xFF); int st = (r >> 8) & 0xFF;
+                var mods = new List<(ushort Vk, bool Ext)>();
+                if ((st & 1) != 0) mods.Add((0x10, false));
+                if ((st & 6) == 6) { mods.Add((0xA2, false)); mods.Add((0xA5, true)); }   // AltGr = Ctrl sinistro + Alt destro (esteso), come l'hardware
+                else { if ((st & 2) != 0) mods.Add((0x11, false)); if ((st & 4) != 0) mods.Add((0x12, false)); }
+                foreach (var m in mods) seq.Add(new INPUT { type = 1, u = new InputUnion { ki = new KEYBDINPUT { vk = m.Vk, flags = m.Ext ? 1u : 0u } } });
+                seq.Add(K(vk, false)); seq.Add(K(vk, true));
+                for (int i = mods.Count - 1; i >= 0; i--) seq.Add(new INPUT { type = 1, u = new InputUnion { ki = new KEYBDINPUT { vk = mods[i].Vk, flags = mods[i].Ext ? 3u : 2u } } });
+            }
+            SendInput((uint)seq.Count, [.. seq], Marshal.SizeOf<INPUT>()); Thread.Sleep(60);
         }
         Thread.Sleep(150);
+    }
+
+    /// <summary>Scrive in tests/work/diag/&lt;nome&gt;: sonda grezza, dump dell'app, nomi dei controlli UIA visibili e uno screenshot, per capire cosa c'era a schermo quando un test fallisce.</summary>
+    public void Diag(string name)
+    {
+        try
+        {
+            string dir = Path.Combine(TestUtil.Root, "tests", "work", "diag"); Directory.CreateDirectory(dir);
+            var sb = new System.Text.StringBuilder();
+            try { sb.AppendLine("PROBE: " + Window.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "Probe"))?.Current.Name); } catch (Exception e) { sb.AppendLine("PROBE: " + e.Message); }
+            try { sb.AppendLine("DUMP: " + File.ReadAllText(DumpPath!)); } catch (Exception e) { sb.AppendLine("DUMP: " + e.Message); }
+            var pid = new PropertyCondition(AutomationElement.ProcessIdProperty, Proc.Id);
+            int n = 0;
+            foreach (AutomationElement w in AutomationElement.RootElement.FindAll(TreeScope.Children, pid))
+                foreach (AutomationElement e in w.FindAll(TreeScope.Descendants, Condition.TrueCondition))
+                {
+                    if (++n > 600) break;
+                    string state = "";
+                    try { if (e.TryGetCurrentPattern(TogglePattern.Pattern, out var tp)) state = " toggle=" + ((TogglePattern)tp).Current.ToggleState; } catch { }
+                    sb.AppendLine($"UIA [{e.Current.ControlType.ProgrammaticName}] name='{e.Current.Name}' id='{e.Current.AutomationId}'{state}");
+                }
+            File.WriteAllText(Path.Combine(dir, name + ".txt"), sb.ToString());
+            Screenshot(Path.Combine(dir, name + ".png"));
+        }
+        catch { }
+    }
+
+    /// <summary>Primo controllo (finestra o popup dell'app) il cui nome inizia per il prefisso.</summary>
+    public AutomationElement? FindPrefix(string prefix, int timeoutMs = 6000)
+    {
+        var sw = Stopwatch.StartNew();
+        var pid = new PropertyCondition(AutomationElement.ProcessIdProperty, Proc.Id);
+        while (sw.ElapsedMilliseconds < timeoutMs)
+        {
+            foreach (AutomationElement w in AutomationElement.RootElement.FindAll(TreeScope.Children, pid))
+                foreach (AutomationElement e in w.FindAll(TreeScope.Descendants, Condition.TrueCondition))
+                    try { if (e.Current.Name.StartsWith(prefix, StringComparison.Ordinal)) return e; } catch (ElementNotAvailableException) { }
+            Thread.Sleep(200);
+        }
+        return null;
     }
 
     /// <summary>Combinazione di tasti: Key("^c"), Key("{ENTER}"), Key("+{TAB}"). ^ Ctrl, + Maiusc, % Alt.</summary>

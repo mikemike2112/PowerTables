@@ -41,7 +41,7 @@ public partial class MainWindow : Window
         G.CopyRequested += () => DoCopy(false); G.CutRequested += () => DoCopy(true); G.PasteRequested += () => DoPaste();
         G.FilterMenuRequested += ShowFilterMenu;
         Host.EditTextChanged += t => { if (!FormulaBar.IsKeyboardFocusWithin) FormulaBar.Text = t; UpdateProbe(); };
-        Host.EditEnded += RefreshBar;
+        Host.EditEnded += () => { RefreshBar(); UpdateProbe(); };
         FormulaBar.PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter) { Host.CommitFromBar(FormulaBar.Text); G.Select(G.ActiveRow + 1, G.ActiveCol); e.Handled = true; }
