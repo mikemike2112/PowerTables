@@ -212,6 +212,47 @@ public partial class MainWindow
     void MarginsMenu(Button anchor) => DropMenu(anchor,
         ("Normali", () => Wb.SetMargins(Cur, Margins.Normal)), ("Larghi", () => Wb.SetMargins(Cur, Margins.Wide)), ("Stretti", () => Wb.SetMargins(Cur, Margins.Narrow)));
 
+    /// <summary>Scala di stampa e adatta a pagine.</summary>
+    void FitMenu(Button anchor) => DropMenu(anchor,
+        ("Nessun adattamento (100%)", () => Wb.SetPrintScale(Cur, 100)),
+        ("Una pagina di larghezza", () => Wb.SetFitToPages(Cur, 1, 0)),
+        ("Una pagina in tutto", () => Wb.SetFitToPages(Cur, 1, 1)),
+        ("Scala...", () =>
+        {
+            var v = Ask("Scala di stampa", "Percentuale (10-400):", Wb.PrintScale(Cur).ToString());
+            if (v == null) return;
+            if (!int.TryParse(v.Trim().TrimEnd('%'), out int pct)) { ThemedDialog.Notify(this, "Inserire un numero intero.", DialogIcon.Warning); return; }
+            try { Wb.SetPrintScale(Cur, pct); } catch (ArgumentException ex) { ThemedDialog.Notify(this, ex.Message, DialogIcon.Warning); }
+        }));
+
+    /// <summary>Intestazione e piè di pagina: tre sezioni ciascuno; codici &P pagina, &N pagine, &D data, &T ora, &F file, &A foglio.</summary>
+    void HeaderFooterDialog()
+    {
+        var (h, f) = Wb.GetHeaderFooter(Cur);
+        var (hl, hc, hr) = Split(h); var (fl, fc, fr) = Split(f);
+        var d = Form("Intestazione e piè di pagina", "Codici: &P pagina, &N pagine, &D data, &T ora, &F file, &A foglio.");
+        TextBox T(string label, string val, string id) { var tb = FormText(d, label, val, id); return tb; }
+        var a = T("Intestazione: sinistra", hl, "HfHL"); var b = T("Intestazione: centro", hc, "HfHC"); var c = T("Intestazione: destra", hr, "HfHR");
+        var e = T("Piè di pagina: sinistra", fl, "HfFL"); var g = T("Piè di pagina: centro", fc, "HfFC"); var i = T("Piè di pagina: destra", fr, "HfFR");
+        d.AddButton("Annulla", "Cancel", cancel: true);
+        d.AddButton("OK", "Ok", primary: true);
+        if (d.ShowAndGet() != "Ok") return;
+        static string Join(string l, string c2, string r) => (l.Length > 0 ? "&L" + l : "") + (c2.Length > 0 ? "&C" + c2 : "") + (r.Length > 0 ? "&R" + r : "");
+        try { Wb.SetHeaderFooter(Cur, Join(a.Text, b.Text, c.Text), Join(e.Text, g.Text, i.Text)); }
+        catch (ArgumentException ex) { ThemedDialog.Notify(this, ex.Message, DialogIcon.Warning); }
+        // sezioni di un testo nel formato di Excel, senza interpretare i codici (restano &P ecc.)
+        static (string, string, string) Split(string code)
+        {
+            var parts = new[] { "", "", "" }; int cur = 1;
+            for (int k = 0; k < code.Length; k++)
+            {
+                if (code[k] == '&' && k + 1 < code.Length && code[k + 1] is 'L' or 'C' or 'R') { cur = "LCR".IndexOf(code[k + 1]); k++; continue; }
+                parts[cur] += code[k];
+            }
+            return (parts[0], parts[1], parts[2]);
+        }
+    }
+
     void OrientationMenu(Button anchor) => DropMenu(anchor, ("Verticale", () => Wb.SetOrientation(Cur, false)), ("Orizzontale", () => Wb.SetOrientation(Cur, true)));
 
     void PaperMenu(Button anchor) => DropMenu(anchor, Workbook.PaperSizes.Select(p => ($"{p.Name}  ({p.W:0.#} x {p.H:0.#} mm)", (Action)(() => Wb.SetPaperSize(Cur, p.Code)))).ToArray());

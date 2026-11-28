@@ -1,3 +1,4 @@
+using System.Text;
 using System.Globalization;
 using System.Xml.Linq;
 
@@ -53,4 +54,68 @@ public sealed partial class Workbook
             s.PrintOptions.SetAttributeValue("gridLines", on ? 1 : null);
             if (!s.PrintOptions.HasAttributes) s.PrintOptions = null;
         });
+
+    // ---- scala, adatta a pagine, intestazione e piè di pagina ----
+    /// <summary>Scala di stampa in percentuale (10-400); 100 se non impostata.</summary>
+    public int PrintScale(Sheet s) => (int?)s.PageSetup?.Attribute("scale") ?? 100;
+    /// <summary>Adatta a pagine: (larghezza, altezza) in pagine, 0 = automatico; null se l'opzione è spenta.</summary>
+    public (int W, int H)? FitPages(Sheet s) => s.FitToPage ? ((int?)s.PageSetup?.Attribute("fitToWidth") ?? 1, (int?)s.PageSetup?.Attribute("fitToHeight") ?? 1) : null;
+
+    public void SetPrintScale(Sheet s, int percent)
+    {
+        if (percent < 10 || percent > 400) throw new ArgumentException("La scala deve essere fra 10% e 400%.");
+        ChangeSections(s, "Scala", () => { (s.PageSetup ??= new XElement(MainX + "pageSetup")).SetAttributeValue("scale", percent == 100 ? null : percent); s.FitToPage = false; });
+    }
+
+    /// <summary>Adatta la stampa a width x height pagine (0 = automatico, almeno uno dei due positivo).</summary>
+    public void SetFitToPages(Sheet s, int width, int height)
+    {
+        if (width < 0 || height < 0 || width > 32767 || height > 32767 || (width == 0 && height == 0)) throw new ArgumentException("Numero di pagine non valido.");
+        ChangeSections(s, "Adatta a pagine", () =>
+        {
+            var ps = s.PageSetup ??= new XElement(MainX + "pageSetup");
+            ps.SetAttributeValue("fitToWidth", width == 1 ? null : width); ps.SetAttributeValue("fitToHeight", height == 1 ? null : height);
+            s.FitToPage = true;
+        });
+    }
+
+    public void ClearFitToPages(Sheet s) => ChangeSections(s, "Adatta a pagine", () => s.FitToPage = false);
+
+    /// <summary>Testo di intestazione/piè di pagina nel formato di Excel (&amp;L sinistra, &amp;C centro, &amp;R destra, &amp;P pagina, &amp;N pagine, &amp;D data, &amp;A foglio, &amp;F file); "" se assente.</summary>
+    public (string Header, string Footer) GetHeaderFooter(Sheet s) => (s.HeaderFooter?.Element(MainX + "oddHeader")?.Value ?? "", s.HeaderFooter?.Element(MainX + "oddFooter")?.Value ?? "");
+
+    public void SetHeaderFooter(Sheet s, string header, string footer)
+    {
+        if (header.Length > 255 || footer.Length > 255) throw new ArgumentException("Intestazione e piè di pagina possono avere al massimo 255 caratteri.");
+        ChangeSections(s, "Intestazione e piè di pagina", () =>
+        {
+            var hf = s.HeaderFooter ??= new XElement(MainX + "headerFooter");
+            hf.Element(MainX + "oddHeader")?.Remove(); hf.Element(MainX + "oddFooter")?.Remove();
+            var els = new List<XElement>(); if (header.Length > 0) els.Add(new XElement(MainX + "oddHeader", header)); if (footer.Length > 0) els.Add(new XElement(MainX + "oddFooter", footer));
+            hf.AddFirst(els);   // ordine dello schema: oddHeader, oddFooter, poi gli eventuali elementi di pagine pari/prima
+            if (header.Length == 0 && footer.Length == 0 && !hf.HasElements && !hf.HasAttributes) s.HeaderFooter = null;
+        });
+    }
+
+    /// <summary>Divide un testo di intestazione in (sinistra, centro, destra) togliendo i codici di formato; sostituisce &amp;P &amp;N &amp;D &amp;T &amp;F &amp;A.</summary>
+    public static (string L, string C, string R) SplitHeaderFooter(string code, Func<char, string> field)
+    {
+        var parts = new StringBuilder[3] { new(), new(), new() }; int cur = 1;
+        for (int i = 0; i < code.Length; i++)
+        {
+            char ch = code[i];
+            if (ch != '&' || i + 1 >= code.Length) { parts[cur].Append(ch); continue; }
+            char n = code[++i];
+            switch (n)
+            {
+                case 'L': cur = 0; break; case 'C': cur = 1; break; case 'R': cur = 2; break;
+                case '&': parts[cur].Append('&'); break;
+                case 'P' or 'N' or 'D' or 'T' or 'F' or 'A': parts[cur].Append(field(n)); break;
+                case '"': { int e = code.IndexOf('"', i + 1); i = e < 0 ? code.Length : e; break; }
+                case 'K': i += Math.Min(6, code.Length - i - 1); break;
+                default: if (char.IsAsciiDigit(n)) { while (i + 1 < code.Length && char.IsAsciiDigit(code[i + 1])) i++; } break;   // &B &I &U &S &nn: formato ignorato
+            }
+        }
+        return (parts[0].ToString(), parts[1].ToString(), parts[2].ToString());
+    }
 }

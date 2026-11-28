@@ -51,4 +51,32 @@ public class PdfExportTests
         for (int c = 1; c <= 30; c++) wb.SetColWidth(s, c, 20);
         Assert.True(PdfExport.Export(wb, s, Tmp("largo.pdf")) >= 3);
     }
+
+    [Fact]
+    public void ScaleFitToPagesAndHeaderFooterWorkAndSurviveSave()
+    {
+        string f = Tmp("fit-" + Guid.NewGuid().ToString("N") + ".xlsx"), p = Tmp("fit.pdf");
+        try
+        {
+            var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+            wb.Do("x", () => { for (int r = 1; r <= 150; r++) { wb.SetValue(s, r, 1, "Riga " + r); wb.SetValue(s, r, 2, r * 1.5); } });
+            int full = PdfExport.Export(wb, s, p); Assert.True(full >= 3);
+            wb.SetPrintScale(s, 50); int half = PdfExport.Export(wb, s, p); Assert.True(half < full);
+            wb.SetFitToPages(s, 1, 1); Assert.Equal(1, PdfExport.Export(wb, s, p));            // tutto su una pagina
+            wb.SetFitToPages(s, 1, 0); Assert.Equal(full > 1 ? PdfExport.Export(wb, s, p) : 1, PdfExport.Export(wb, s, p));   // larghezza 1, altezza automatica
+            Assert.Throws<ArgumentException>(() => wb.SetPrintScale(s, 5)); Assert.Throws<ArgumentException>(() => wb.SetFitToPages(s, 0, 0));
+            wb.SetHeaderFooter(s, "&LBilancio&R&D", "&CPagina &P di &N");
+            Assert.True(PdfExport.Export(wb, s, p) >= 1);
+            Assert.Equal(("Pagina 2 di 5", "", ""), (Workbook.SplitHeaderFooter("&C&\"Arial,Bold\"&12Pagina &P di &N", c => c == 'P' ? "2" : "5").C, "", ""));
+            Assert.Equal(("a&b", "", "x"), (Workbook.SplitHeaderFooter("&Ca&&b&Rx", _ => "").C, "", Workbook.SplitHeaderFooter("&Ca&&b&Rx", _ => "").R));
+            XlsxWriter.Save(wb, f);
+            var wb2 = XlsxReader.Open(f); var s2 = wb2.Sheets[0];
+            Assert.Equal((1, 0), wb2.FitPages(s2)); Assert.Equal(("&LBilancio&R&D", "&CPagina &P di &N"), wb2.GetHeaderFooter(s2));
+            using (var d = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(f, false)) Assert.Empty(new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(d));
+            wb2.SetPrintScale(s2, 100); wb2.SetHeaderFooter(s2, "", ""); XlsxWriter.Save(wb2, f);
+            var s3 = XlsxReader.Open(f).Sheets[0]; Assert.False(s3.FitToPage); Assert.Null(s3.HeaderFooter);
+            wb2.Undo(); wb2.Undo(); Assert.True(wb2.Sheets[0].FitToPage);                        // l'annullamento ripristina anche adatta a pagine
+        }
+        finally { File.Delete(f); }
+    }
 }

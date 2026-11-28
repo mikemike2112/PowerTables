@@ -229,7 +229,7 @@ public partial class MainWindow
 
     FrameworkElement BuildLayout() => Tab("Layout di pagina",
         Group("Aspetto", LargeMenu("Temi", "theme", b => DropMenu(b, ("Interfaccia scura", () => SetDark(true)), ("Interfaccia chiara", () => SetDark(false))), "Tema dell'interfaccia di PowerTables: i colori del foglio restano quelli del file")),
-        Group("Imposta pagina", LargeMenu("Margini", "page", MarginsMenu), LargeMenu("Orientamento", "page", OrientationMenu), LargeMenu("Dimensioni", "page", PaperMenu), LargeMenu("Area di stampa", "print", PrintAreaMenu)),
+        Group("Imposta pagina", LargeMenu("Margini", "page", MarginsMenu), LargeMenu("Orientamento", "page", OrientationMenu), LargeMenu("Dimensioni", "page", PaperMenu), LargeMenu("Area di stampa", "print", PrintAreaMenu), LargeMenu("Adatta", "page", FitMenu), Large("Intestazione e piè di pagina", "page", HeaderFooterDialog)),
         Group("Opzioni del foglio", Col(_ckGrid2 = (CheckBox)Check("Griglia: visualizza", Cur?.ShowGridLines ?? true, v => { Cur!.ShowGridLines = v; Cur.LayoutDirty = true; G.InvalidateVisual(); }), _ckPrint = (CheckBox)Check("Griglia: stampa", false, v => { if (Cur != null) Wb.SetPrintGridLines(Cur, v); }))));
 
     FrameworkElement BuildFormulas()

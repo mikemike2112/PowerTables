@@ -55,7 +55,8 @@ Non è stato possibile pilotare la UI con mouse/tastiera in modo automatico (nie
 - [ ] P1 Divisione finestra
 - [x] P1 Margini, orientamento, dimensioni carta, area di stampa, griglia in stampa, Esporta PDF e Stampa (via PDF) (`PdfExportTests`)
 - [x] P1 Layout di pagina e Anteprima interruzioni di pagina (linee tratteggiate fra le pagine, numero di pagina, area fuori stampa in grigio; non si trascinano le interruzioni) (`ViewCoreTests`, `ViewUiTests`)
-- [ ] P1 Adatta a pagine, intestazioni/piè di pagina, interruzioni manuali
+- [x] P1 Scala di stampa, Adatta a pagine (larghezza / tutto / scala %), intestazione e piè di pagina a tre sezioni con &P &N &D &T &F &A (Layout di pagina; salvati in `pageSetup`/`sheetPr`/`headerFooter`; applicati al PDF) (`PdfExportTests`)
+- [ ] P1 Interruzioni di pagina manuali, intestazioni diverse per pagine pari/prima (conservate nel file, non modificabili)
 
 ## Griglia e prestazioni
 - [x] P0 Griglia virtualizzata con `FrameworkElement` + `DrawingContext`, store di celle sparso, test a 1.000.000 di righe popolate (`COMPAT.md`)

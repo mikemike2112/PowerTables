@@ -70,6 +70,19 @@ public static class PdfExport
         return l;
     }
 
+    /// <summary>Fattore di scala: adatta a pagine (mai oltre il 100%, come Excel) oppure la scala percentuale del foglio.</summary>
+    static double ScaleFactor(Workbook wb, Sheet s, (int R1, int C1, int R2, int C2) range, double cw, double ch)
+    {
+        if (wb.FitPages(s) is not { } fp) return Math.Clamp(wb.PrintScale(s) / 100.0, 0.1, 4);
+        double tw = 0, th = 0;
+        for (int c = range.C1; c <= range.C2; c++) tw += ColPt(s, c);
+        for (int r = range.R1; r <= range.R2; r++) th += s.RowHeight(r);
+        double sc = 1;
+        if (fp.W > 0 && tw > 0) sc = Math.Min(sc, cw * fp.W / tw);
+        if (fp.H > 0 && th > 0) sc = Math.Min(sc, ch * fp.H / th);
+        return Math.Max(0.1, sc * 0.999);   // margine per non sforare di un soffio la pagina
+    }
+
     /// <summary>Divisione in pagine dell'area di stampa: righe (prima in basso) e colonne (poi a destra), con le impostazioni di carta, orientamento e margini.</summary>
     public static (List<(int From, int To)> Rows, List<(int From, int To)> Cols, (int R1, int C1, int R2, int C2) Range) Pages(Workbook wb, Sheet s)
     {
@@ -80,7 +93,8 @@ public static class PdfExport
         var m = wb.GetMargins(s);
         double cw = pw - (m.Left + m.Right) * Pt, ch = ph - (m.Top + m.Bottom) * Pt;
         if (cw < 36 || ch < 36) throw new ArgumentException("I margini lasciano troppo poco spazio nella pagina.");
-        var rp = Split(range.R1, range.R2, r => s.RowHeight(r), ch); var cp = Split(range.C1, range.C2, c => ColPt(s, c), cw);
+        double sc = ScaleFactor(wb, s, range, cw, ch);
+        var rp = Split(range.R1, range.R2, r => s.RowHeight(r), ch / sc); var cp = Split(range.C1, range.C2, c => ColPt(s, c), cw / sc);
         if ((long)rp.Count * cp.Count > MaxPages) throw new ArgumentException($"L'area di stampa richiede troppe pagine (oltre {MaxPages}): impostare un'area di stampa più piccola.");
         return (rp, cp, range);
     }
@@ -96,8 +110,10 @@ public static class PdfExport
         var m = wb.GetMargins(s);
         double left = m.Left * Pt, top = m.Top * Pt, cw = pw - (m.Left + m.Right) * Pt, ch = ph - (m.Top + m.Bottom) * Pt;
         if (cw < 36 || ch < 36) throw new ArgumentException("I margini lasciano troppo poco spazio nella pagina.");
-        var (rowPages, colPages, _) = Pages(wb, s);
+        var (rowPages, colPages, prange) = Pages(wb, s);
+        double scale = ScaleFactor(wb, s, prange, cw, ch);
         bool grid = wb.PrintGridLines(s);
+        var (hdr, ftr) = wb.GetHeaderFooter(s); int total = rowPages.Count * colPages.Count;
 
         using var doc = new PdfDocument();
         doc.Info.Title = s.Name;
@@ -107,8 +123,12 @@ public static class PdfExport
             {
                 var page = doc.AddPage(); page.Width = XUnit.FromPoint(pw); page.Height = XUnit.FromPoint(ph);
                 using var g = XGraphics.FromPdfPage(page);
-                DrawPage(wb, s, g, rp.From, cp.From, rp.To, cp.To, left, top, grid, ci);
+                g.Save(); g.TranslateTransform(left, top); g.ScaleTransform(scale);
+                DrawPage(wb, s, g, rp.From, cp.From, rp.To, cp.To, 0, 0, grid, ci);
+                g.Restore();
                 pages++;
+                if (hdr.Length > 0) DrawHeaderFooter(wb, s, g, hdr, pages, total, left, cw, m.Header * Pt, false, ci);
+                if (ftr.Length > 0) DrawHeaderFooter(wb, s, g, ftr, pages, total, left, cw, ph - m.Footer * Pt, true, ci);
             }
         string dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
         string tmp = Path.Combine(dir, "." + Path.GetFileName(path) + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
@@ -170,6 +190,21 @@ public static class PdfExport
                 g.Restore();
             }
         }
+    }
+
+    /// <summary>Intestazione (in alto, y = distanza dal bordo) o piè di pagina (in basso: y = base del testo) con sezioni sinistra/centro/destra.</summary>
+    static void DrawHeaderFooter(Workbook wb, Sheet s, XGraphics g, string code, int page, int total, double left, double width, double y, bool footer, CultureInfo ci)
+    {
+        string fileName = wb.FilePath != null ? Path.GetFileName(wb.FilePath) : "";
+        var (l, c, r) = Workbook.SplitHeaderFooter(code, f => f switch { 'P' => page.ToString(ci), 'N' => total.ToString(ci), 'D' => DateTime.Now.ToString("d", ci), 'T' => DateTime.Now.ToString("t", ci), 'F' => fileName, _ => s.Name });
+        var font = new XFont("Arial", 9); double lh = font.GetHeight(), ty = footer ? y - lh : y;
+        void Put(string t, string al)
+        {
+            if (t.Length == 0) return;
+            double tw = g.MeasureString(t, font).Width, tx = al == "l" ? left : al == "r" ? left + width - tw : left + (width - tw) / 2;
+            g.DrawString(t, font, XBrushes.Black, new XRect(tx, ty, tw + 2, lh), XStringFormats.TopLeft);
+        }
+        Put(l, "l"); Put(c, "c"); Put(r, "r");
     }
 
     static List<string> WrapText(XGraphics g, string text, XFont font, double width)

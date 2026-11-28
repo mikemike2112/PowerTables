@@ -396,7 +396,7 @@ public static partial class XlsxWriter
     /// <summary>Riscrive dal modello conditionalFormatting, dataValidations, hyperlinks, printOptions, pageMargins, pageSetup.</summary>
     static void ApplySections(Sheet sh, XElement root, XNamespace ns, WorksheetPart wsp)
     {
-        foreach (var n in new[] { "conditionalFormatting", "dataValidations", "hyperlinks", "printOptions", "pageMargins", "pageSetup" })
+        foreach (var n in new[] { "conditionalFormatting", "dataValidations", "hyperlinks", "printOptions", "pageMargins", "pageSetup", "headerFooter" })
             foreach (var e in root.Elements(ns + n).ToList()) e.Remove();
         // se il foglio non ha mai avuto questi elementi nel modello ma li ha nel file in forma non letta (prefisso diverso) restano: nessuna perdita
         XElement Fix(XElement e) => Retarget(e, ns);
@@ -427,6 +427,21 @@ public static partial class XlsxWriter
         if (sh.PrintOptions != null) InsertOrdered(root, ns, Fix(sh.PrintOptions));
         if (sh.PageMargins != null) InsertOrdered(root, ns, Fix(sh.PageMargins));
         if (sh.PageSetup != null) InsertOrdered(root, ns, Fix(sh.PageSetup));
+        if (sh.HeaderFooter != null) InsertOrdered(root, ns, Fix(sh.HeaderFooter));
+        // adatta a pagine: sheetPr/pageSetUpPr
+        var spr = root.Element(ns + "sheetPr"); var psp = spr?.Element(ns + "pageSetUpPr");
+        if (sh.FitToPage)
+        {
+            if (spr == null) { spr = new XElement(ns + "sheetPr"); root.AddFirst(spr); }
+            psp ??= new XElement(ns + "pageSetUpPr"); if (psp.Parent == null) spr.Add(psp);
+            psp.SetAttributeValue("fitToPage", 1);
+        }
+        else if (psp != null)
+        {
+            psp.SetAttributeValue("fitToPage", null);
+            if (!psp.HasAttributes) psp.Remove();
+            if (spr != null && !spr.HasElements && !spr.HasAttributes) spr.Remove();
+        }
     }
 
     static readonly string[] TableNs = ["http://schemas.openxmlformats.org/spreadsheetml/2006/main"];

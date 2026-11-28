@@ -72,7 +72,9 @@ public sealed class Sheet
     public readonly Dictionary<long, CellComment> Comments = [];
     internal bool CommentsDirty;
     /// <summary>pageMargins / pageSetup / printOptions originali o modificati.</summary>
-    public XElement? PageMargins, PageSetup, PrintOptions;
+    public XElement? PageMargins, PageSetup, PrintOptions, HeaderFooter;
+    /// <summary>sheetPr/pageSetUpPr@fitToPage: la stampa si adatta a fitToWidth x fitToHeight pagine invece di usare la scala.</summary>
+    public bool FitToPage;
     /// <summary>Incrementato a ogni modifica di CondFmt (invalida la cache delle regole).</summary>
     public int CfVersion;
 

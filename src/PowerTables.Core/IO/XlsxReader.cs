@@ -185,6 +185,8 @@ public static class XlsxReader
                 case "hyperlink" when r.Depth == 2 && r.NamespaceURI == MainNs: sh.Links.Add(ReadEl(r)); break;
                 case "pageMargins" when r.Depth == 1 && r.NamespaceURI == MainNs: sh.PageMargins = ReadEl(r); break;
                 case "pageSetup" when r.Depth == 1 && r.NamespaceURI == MainNs: sh.PageSetup = ReadEl(r); break;
+                case "headerFooter" when r.Depth == 1 && r.NamespaceURI == MainNs: sh.HeaderFooter = ReadEl(r); break;
+                case "pageSetUpPr" when r.Depth == 2 && r.NamespaceURI == MainNs: sh.FitToPage = r.GetAttribute("fitToPage") is "1" or "true"; break;
                 case "printOptions" when r.Depth == 1 && r.NamespaceURI == MainNs: sh.PrintOptions = ReadEl(r); break;
                 case "autoFilter":
                     if (r.GetAttribute("ref") is { } af && Addr.TryParseRange(af, out var a1, out var b1, out var a2, out var b2))
