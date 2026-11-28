@@ -504,5 +504,10 @@ public class BugfixTests
         Assert.Equal(2.0, s.GetValue(21, 5)); Assert.Equal(5.0, s.GetValue(21, 6)); Assert.Equal(6.0, s.GetValue(21, 7));
         wb.PasteSpecial(wb.Copy(s, 1, 1, 1, 3), s, 5, 1, PasteWhat.All, PasteOp.Add, false);     // somma con origine formula su cella vuota
         Assert.Equal("0+(A5*10)", wb.EditText(s, 5, 3).TrimStart('=')); Assert.Equal(1040.0, s.GetValue(5, 3) is double d ? d : -1);
+        wb.Do("d", () => { wb.SetValue(s, 41, 1, 5.0); wb.SetFormula(s, 41, 3, "A41+1"); wb.SetFormula(s, 43, 3, "A41-2"); });
+        wb.PasteSpecial(wb.Copy(s, 1, 3, 1, 3), s, 41, 3, PasteWhat.All, PasteOp.Add, false);        // la formula di destinazione va sempre tra parentesi (Excel)
+        Assert.Equal("(A41+1)+(A41*10)", wb.EditText(s, 41, 3).TrimStart('=')); Assert.Equal(56.0, s.GetValue(41, 3));
+        wb.PasteSpecial(wb.Copy(s, 1, 3, 1, 3), s, 43, 3, PasteWhat.All, PasteOp.Subtract, false);
+        Assert.Equal("(A41-2)-(A43*10)", wb.EditText(s, 43, 3).TrimStart('='));
     }
 }

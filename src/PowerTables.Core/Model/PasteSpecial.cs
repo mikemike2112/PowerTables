@@ -38,7 +38,7 @@ public sealed partial class Workbook
                         if (op != PasteOp.None && moved != null && what != PasteWhat.Values && dst.Kind is CellKind.Num or CellKind.Empty or CellKind.Bool)
                         {
                             // origine formula: la destinazione diventa =<dest>op(<formula d'origine>), dest = formula, numero o 0 se vuota (come Excel)
-                            string left = dst.F is { Opaque: false } lf ? (op is PasteOp.Multiply or PasteOp.Divide ? "(" + lf.Text + ")" : lf.Text)
+                            string left = dst.F is { Opaque: false } lf ? "(" + lf.Text + ")"
                                 : dst.Kind == CellKind.Empty ? "0" : (dst.Kind == CellKind.Bool ? (dst.Num != 0 ? "TRUE" : "FALSE") : dst.Num.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
                             nc = dst; nc.F = new FormulaInfo { Text = left + sym + "(" + moved + ")", CellAttrs = dst.F?.CellAttrs };
                             if (what == PasteWhat.All) nc.Style = src.Style;
