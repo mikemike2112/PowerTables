@@ -120,6 +120,7 @@ public sealed partial class GridCanvas
     {
         dc.DrawRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(0xBF, 0xBF, 0xBF)), 1), rc);
         var sp = o.Chart!; var series = sp.Series.Select(s => RangeNums(s.Values)).ToList();
+        if (series.Count == 0) return;
         int n = series.Max(s => s.Count); if (n == 0) return;
         var all = series.SelectMany(s => s).Where(v => !double.IsNaN(v)).ToList(); if (all.Count == 0) return;
         double max = Math.Max(0, all.Max()), min = Math.Min(0, all.Min()); if (max == min) max = min + 1;

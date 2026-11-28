@@ -540,7 +540,8 @@ public static partial class XlsxWriter
         // riquadri bloccati
         var svs = root.Element(ns + "sheetViews");
         if (svs == null) { svs = new XElement(ns + "sheetViews", new XElement(ns + "sheetView", new XAttribute("workbookViewId", 0))); InsertOrdered(root, ns, svs); }
-        var sv = svs.Elements(ns + "sheetView").First();
+        var sv = svs.Elements(ns + "sheetView").FirstOrDefault();
+        if (sv == null) { sv = new XElement(ns + "sheetView", new XAttribute("workbookViewId", 0)); svs.Add(sv); }   // <sheetViews/> vuoto in un file non fidato
         sv.Element(ns + "pane")?.Remove();
         sv.SetAttributeValue("showGridLines", sh.ShowGridLines ? null : "0"); sv.SetAttributeValue("showRowColHeaders", sh.ShowHeadings ? null : "0");
         foreach (var s in sv.Elements(ns + "selection").ToList()) s.Remove();

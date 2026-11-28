@@ -575,7 +575,7 @@ public sealed partial class GridCanvas : FrameworkElement
     protected override void OnTextInput(TextCompositionEventArgs e)
     {
         base.OnTextInput(e);
-        if (Wb == null || e.Text.Length == 0 || char.IsControl(e.Text[0]) || (Keyboard.Modifiers & ModifierKeys.Control) != 0) return;
+        if (Wb == null || e.Text.Length == 0 || char.IsControl(e.Text[0]) || (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) == ModifierKeys.Control) return;   // Ctrl+Alt = AltGr (@ [ ] { } # sulla tastiera italiana)
         EditRequested?.Invoke(e.Text[0]);
         e.Handled = true;
     }

@@ -64,7 +64,7 @@ Non è stato possibile pilotare la UI con mouse/tastiera in modo automatico (nie
 - [x] P1 Immagini (PNG/JPEG/GIF), Forme (5), Casella di testo, Istogramma e Linee (anche da Grafici consigliati), Commento (nota con triangolo rosso e suggerimento), Tabella pivot minima: disegnati nella griglia, scritti nel file, riletti, annullabili (`ObjectsTests`, `PivotTests`, `ObjectsUiTests`)
 - [x] P1 Avanzate (filtro avanzato con criteri E/O, sul posto o con copia, univoci), Ricerca obiettivo, Foglio previsione lineare con grafico (`AdvFilterTests`, `AnalysisTests`)
 - [x] P1 Temi: scelta Interfaccia scura/chiara (tema dell'applicazione, non il tema di colori del file)
-- [ ] P1 Altri grafici (barre, torta, dispersione), spostare/ridimensionare oggetti col mouse, oggetti del file non creati qui (restano intatti, non disegnati), pivot con colonne/filtri/più campi, stili di tema del file, Nuovo script/Visualizza script (volutamente inerti: eseguirebbero contenuto attivo)
+- [ ] P1 Altri grafici (barre, torta, dispersione), spostare/ridimensionare oggetti col mouse, oggetti del file non creati qui (restano intatti, non disegnati), pivot con colonne/filtri/più campi, stili di tema del file, Nuovo script/Visualizza script (tolti dall'interfaccia: eseguirebbero contenuto attivo)
 - [ ] P2 Pivot, Power Query, macro (nessuna esecuzione di contenuto attivo), revisione, input penna
 
 ## Stato round-trip (aggiornamento)
@@ -76,3 +76,7 @@ Non è stato possibile pilotare la UI con mouse/tastiera in modo automatico (nie
 - [x] Pulsante ingrandisci: un quadrato a finestra, due quadrati a schermo intero, aggiornato a ogni cambio di stato (test UI Automation). Tooltip "Ingrandisci" / "Ripristina giù".
 - [x] Ridimensionamento: barra del titolo (ricerca e titolo si stringono), schede in più nel menu «⋯», gruppi del ribbon compattati a sole icone e poi nel menu «»»; larghezza minima 640 (screenshot a massimizzata, 1100, 800 e minima).
 - [x] Powers > Scudo privacy: analizza il file salvato (autore, ultimo autore, società, responsabile, proprietà personalizzate, autori di commenti/persone/revisioni, percorsi con nome utente, miniatura), crea una copia `nome (pulito).xlsx` (anonimizza o rimuove commenti), ricontrolla la copia ed elenca le riserve. Non tocca mai il file aperto.
+
+## Aggiornamento giro "controllo comandi e bug"
+- [x] Nessun comando grigio/inerte rimasto in ribbon, menu, menu contestuali, backstage (verificato nel codice: ogni voce ha un'azione).
+- [x] Corretti: AltGr (@ [ ] { } # su tastiera italiana) ignorato in digitazione; "Diminuisci decimali" da Generale aggiungeva un decimale; Blocca riga superiore / prima colonna conservavano l'altro blocco; caselle Griglia/Intestazioni/Griglia in stampa non seguivano il foglio attivo; CSV con apostrofo iniziale perdeva il carattere; salvataggio con `<sheetViews/>` vuoto andava in errore; errori di salvataggio imprevisti ora mostrano il messaggio invece di chiudere l'app (`BugfixTests`).

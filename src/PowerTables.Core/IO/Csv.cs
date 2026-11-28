@@ -56,7 +56,7 @@ public static class Csv
                 {
                     string f = rows[i][j];
                     if (f.Length == 0) continue;
-                    if (f[0] == '=') { wb.SetValue(s, i + 1, j + 1, f); continue; }
+                    if (f[0] is '=' or '\'') { wb.SetValue(s, i + 1, j + 1, f); continue; }   // '=' e apostrofo iniziale restano testo letterale
                     var (v, fmt) = Workbook.ParseInput(f, ci);
                     var cell = new Cell(); cell.SetValue(v);
                     if (fmt != 0) cell.Style = wb.Styles.Derive(0, x => x with { NumFmtId = fmt });

@@ -182,7 +182,7 @@ public partial class MainWindow : Window
             UpdateTitle();
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XlsxException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XlsxException or InvalidOperationException or InvalidDataException or System.Xml.XmlException or ArgumentException or DocumentFormat.OpenXml.Packaging.OpenXmlPackageException)
         {
             ThemedDialog.Notify(this, "Il file originale non è stato modificato." + Environment.NewLine + ex.Message, DialogIcon.Error, "Salvataggio non riuscito");
             return false;
@@ -340,6 +340,18 @@ public partial class MainWindow : Window
 
     void UpdateToggles()
     {
+        if (Cur != null)   // le caselle del foglio seguono il foglio attivo
+        {
+            if (_ckGrid != null) _ckGrid.IsChecked = Cur.ShowGridLines;
+            if (_ckGrid2 != null) _ckGrid2.IsChecked = Cur.ShowGridLines;
+            if (_ckHead != null) _ckHead.IsChecked = Cur.ShowHeadings;
+            if (_ckPrint != null) _ckPrint.IsChecked = Wb.PrintGridLines(Cur);
+        }
+        UpdateFmtToggles();
+    }
+
+    void UpdateFmtToggles()
+    {
         if (_bold == null || Cur == null) return;
         var x = ActiveXf; _bold.IsChecked = x.Font.Bold; _italic!.IsChecked = x.Font.Italic; _underline!.IsChecked = x.Font.Underline;
         if (_fontLabel != null) _fontLabel.Text = x.Font.Name;
@@ -356,7 +368,7 @@ public partial class MainWindow : Window
     {
         string code = Wb.Styles.FormatCode(Cur.Get(G.ActiveRow, G.ActiveCol).Style);
         var m = System.Text.RegularExpressions.Regex.Match(code, @"^([^;]*?)(?:\.(0+))?([^0#?.;]*)(;.*)?$");
-        if (code == "General") code = "0.0"; // da Generale: parte da 1 decimale
+        if (code == "General") { if (delta < 0) return; code = "0.0"; } // da Generale: parte da 1 decimale; "diminuisci" non fa nulla
         else
         {
             int cur = m.Groups[2].Success ? m.Groups[2].Length : 0; int nd = Math.Max(0, cur + delta);

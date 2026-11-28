@@ -225,10 +225,12 @@ public partial class MainWindow
         Group("Commenti", Large("Commento", "comment", CommentDialog)),
         Group("Testo", Large("Casella di testo", "page", () => ShapeDialog("rect", true))));
 
+    CheckBox? _ckGrid, _ckGrid2, _ckPrint, _ckHead;
+
     FrameworkElement BuildLayout() => Tab("Layout di pagina",
         Group("Aspetto", LargeMenu("Temi", "theme", b => DropMenu(b, ("Interfaccia scura", () => SetDark(true)), ("Interfaccia chiara", () => SetDark(false))), "Tema dell'interfaccia di PowerTables: i colori del foglio restano quelli del file")),
         Group("Imposta pagina", LargeMenu("Margini", "page", MarginsMenu), LargeMenu("Orientamento", "page", OrientationMenu), LargeMenu("Dimensioni", "page", PaperMenu), LargeMenu("Area di stampa", "print", PrintAreaMenu)),
-        Group("Opzioni del foglio", Col(Check("Griglia: visualizza", Cur?.ShowGridLines ?? true, v => { Cur!.ShowGridLines = v; Cur.LayoutDirty = true; G.InvalidateVisual(); }), Check("Griglia: stampa", false, v => { if (Cur != null) Wb.SetPrintGridLines(Cur, v); }))));
+        Group("Opzioni del foglio", Col(_ckGrid2 = (CheckBox)Check("Griglia: visualizza", Cur?.ShowGridLines ?? true, v => { Cur!.ShowGridLines = v; Cur.LayoutDirty = true; G.InvalidateVisual(); }), _ckPrint = (CheckBox)Check("Griglia: stampa", false, v => { if (Cur != null) Wb.SetPrintGridLines(Cur, v); }))));
 
     FrameworkElement BuildFormulas()
     {
@@ -299,10 +301,10 @@ public partial class MainWindow
     FrameworkElement BuildView()
     {
         Button? frz = null;
-        frz = (Button)Small("Blocca riquadri", "freeze", () => DropMenu(frz!, ("Blocca riga superiore", () => Wb.SetFreeze(Cur, 1, Cur.FrozenCols)), ("Blocca prima colonna", () => Wb.SetFreeze(Cur, Cur.FrozenRows, 1)), ("Blocca riquadri fino alla selezione", () => Wb.SetFreeze(Cur, G.ActiveRow - 1, G.ActiveCol - 1)), ("Sblocca riquadri", () => Wb.SetFreeze(Cur, 0, 0))), true);
+        frz = (Button)Small("Blocca riquadri", "freeze", () => DropMenu(frz!, ("Blocca riga superiore", () => Wb.SetFreeze(Cur, 1, 0)), ("Blocca prima colonna", () => Wb.SetFreeze(Cur, 0, 1)), ("Blocca riquadri fino alla selezione", () => Wb.SetFreeze(Cur, G.ActiveRow - 1, G.ActiveCol - 1)), ("Sblocca riquadri", () => Wb.SetFreeze(Cur, 0, 0))), true);
         return Tab("Visualizza",
             Group("Visualizzazioni cartella di lavoro", Large("Normale", "gridview", () => SetView(0)), Large("Anteprima interruzioni di pagina", "page", () => SetView(2)), Small("Layout di pagina", "page", () => SetView(1))),
-            Group("Mostra", Col(Check("Griglia", true, v => { Cur.ShowGridLines = v; Cur.LayoutDirty = true; G.InvalidateVisual(); }), Check("Barra della formula", true, v => FormulaRow.Visibility = v ? Visibility.Visible : Visibility.Collapsed), Check("Intestazioni", true, v => { Cur.ShowHeadings = v; Cur.LayoutDirty = true; G.InvalidateVisual(); DumpState(); }))),
+            Group("Mostra", Col(_ckGrid = (CheckBox)Check("Griglia", true, v => { Cur.ShowGridLines = v; Cur.LayoutDirty = true; G.InvalidateVisual(); }), Check("Barra della formula", true, v => FormulaRow.Visibility = v ? Visibility.Visible : Visibility.Collapsed), _ckHead = (CheckBox)Check("Intestazioni", true, v => { Cur.ShowHeadings = v; Cur.LayoutDirty = true; G.InvalidateVisual(); DumpState(); }))),
             Group("Zoom", Large("Zoom", "zoom", () => AskZoom()), Large("100%", "zoom", () => SetZoom(100))),
             Group("Finestra", Col(Small("Nuova finestra", "window", NewWindow), frz)));
     }
