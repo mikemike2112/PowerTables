@@ -510,4 +510,32 @@ public class BugfixTests
         wb.PasteSpecial(wb.Copy(s, 1, 3, 1, 3), s, 43, 3, PasteWhat.All, PasteOp.Subtract, false);
         Assert.Equal("(A41-2)-(A43*10)", wb.EditText(s, 43, 3).TrimStart('='));
     }
+
+    [Fact]
+    public void ExtendedX14RulesFollowCutPasteAndSheetRename()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0]; wb.AddSheet("Altro"); wb.SetValue(s, 1, 1, 1.0);
+        string p = Tmp("x14b-" + Guid.NewGuid().ToString("N") + ".xlsx"); XlsxWriter.Save(wb, p);
+        const string ext = "<extLst><ext uri=\"{78C0D931-6437-407d-A8A1-4F73C1A1C5C4}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataValidations count=\"1\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:dataValidation type=\"list\"><x14:formula1><xm:f>Altro!$A$2:$A$4</xm:f></x14:formula1><xm:sqref>B2:B4</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst>";
+        try
+        {
+            using (var z = ZipFile.Open(p, ZipArchiveMode.Update))
+            {
+                var e = z.Entries.First(x => x.FullName.StartsWith("xl/worksheets/sheet")); string xml; using (var r = new StreamReader(e.Open())) xml = r.ReadToEnd();
+                xml = xml.Replace("</worksheet>", ext + "</worksheet>"); string name = e.FullName; e.Delete(); using var w = new StreamWriter(z.CreateEntry(name).Open(), new UTF8Encoding(false)); w.Write(xml);
+            }
+            var w2 = XlsxReader.Open(p); var a = w2.Sheets[0]; var b = w2.Sheets[1];
+            w2.Paste(w2.Copy(a, 2, 2, 4, 2, true), a, 2, 4);              // taglia B2:B4 e incolla in D2:D4: la regola segue
+            w2.Paste(w2.Copy(b, 2, 1, 4, 1, true), b, 2, 3);              // taglia Altro!A2:A4 in C2:C4: l'elenco segue
+            w2.RenameSheet(b, "Elenchi");                                // e il nome del foglio
+            XlsxWriter.Save(w2, p);
+            string All() { using var zz = ZipFile.OpenRead(p); return string.Concat(zz.Entries.Where(x => x.FullName.StartsWith("xl/worksheets/sheet")).Select(x => new StreamReader(x.Open()).ReadToEnd())); }
+            Assert.Contains("<xm:sqref>D2:D4</xm:sqref>", All()); Assert.Contains("<xm:f>Elenchi!$C$2:$C$4</xm:f>", All());
+            using (var d = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(p, false)) Assert.Empty(new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(d));
+            var w3 = XlsxReader.Open(p); Assert.Equal("Elenchi", w3.Sheets[1].Name);
+            w2.Undo(); w2.Undo(); w2.Undo(); XlsxWriter.Save(w2, p);                // Annulla tutto: tornano B2:B4 e Altro!$A$2:$A$4
+            Assert.Contains("<xm:sqref>B2:B4</xm:sqref>", All()); Assert.Contains("<xm:f>Altro!$A$2:$A$4</xm:f>", All());
+        }
+        finally { File.Delete(p); }
+    }
 }

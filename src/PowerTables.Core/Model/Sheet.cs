@@ -26,6 +26,11 @@ public sealed class ColInfo
 /// <summary>Inserimento (Count&gt;0) o eliminazione (Count&lt;0) di righe/colonne non ancora riportata su CF, convalida, nomi nel file.</summary>
 public sealed record LineOp(string Sheet, bool Rows, int At, int Count);
 
+/// <summary>Operazioni da riportare al salvataggio sulle regole estese (extLst/x14) che il modello non legge: rinomina di un foglio e spostamento di un blocco (Taglia/Incolla).</summary>
+internal abstract record ExtOp;
+internal sealed record ExtRename(string From, string To) : ExtOp;
+internal sealed record ExtMove(string Src, string Dest, int R1, int C1, int R2, int C2, int Dr, int Dc) : ExtOp;
+
 public readonly record struct MergeRange(int R1, int C1, int R2, int C2)
 {
     public bool Contains(int r, int c) => r >= R1 && r <= R2 && c >= C1 && c <= C2;

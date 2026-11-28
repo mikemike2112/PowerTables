@@ -142,6 +142,7 @@ public static partial class XlsxWriter
         }
         XlsxObjects.AdjustForeignCharts(wb, wbp);
         foreach (var sh in wb.Sheets) { sh.LineOps.Clear(); sh.FileIndex = sh.Index; }
+        wb.ExtOps.Clear();
         if (wb.Styles.Dirty)
         {
             var sp = wbp.WorkbookStylesPart ?? wbp.AddNewPart<WorkbookStylesPart>();
@@ -233,6 +234,7 @@ public static partial class XlsxWriter
         SetChild(root, ns, "dimension", new XAttribute("ref", sh.MaxRow == 0 ? "A1" : "A1:" + Addr.A1(maxR, maxC)), replace: true);
         if (sh.LayoutDirty) { ApplyLayout(sh, root, ns); ApplySections(sh, root, ns, wsp); }
         if (sh.Book != null) foreach (var op in sh.Book.Sheets.SelectMany(x => x.LineOps).ToList()) ApplyLineOp(root, ns, op, sh);
+        if (sh.Book != null) foreach (var op in sh.Book.ExtOps.ToList()) ApplyExtOp(root, ns, op, sh);
 
         // righe
         var sb = new StringBuilder(inner.Length + 4096);
@@ -390,6 +392,27 @@ public static partial class XlsxWriter
                 if (v.Length == 0) q.Parent?.Remove(); else q.Value = v;
             }
         foreach (var f in ext.Descendants(Xm + "f").ToList()) f.Value = Formulas.FormulaText.AdjustLines(f.Value, sh.Name, op.Sheet, op.Rows, op.At, op.Count);
+    }
+
+    /// <summary>Rinomina foglio e Taglia/Incolla sulle regole estese x14: xm:f (formule) e, per lo spostamento nello stesso foglio, xm:sqref.</summary>
+    static void ApplyExtOp(XElement root, XNamespace ns, ExtOp op, Sheet sh)
+    {
+        if (root.Element(ns + "extLst") is not { } ext) return;
+        switch (op)
+        {
+            case ExtRename r:
+                foreach (var f in ext.Descendants(Xm + "f").ToList()) f.Value = Formulas.FormulaText.RenameSheet(f.Value, r.From, r.To);
+                break;
+            case ExtMove m:
+                if (string.Equals(m.Src, m.Dest, StringComparison.OrdinalIgnoreCase) && string.Equals(sh.Name, m.Src, StringComparison.OrdinalIgnoreCase))
+                    foreach (var q in ext.Descendants(Xm + "sqref").ToList())
+                    {
+                        var parts = q.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => Formulas.FormulaText.MoveRefs(x, m.Src, m.Src, m.Dest, m.R1, m.C1, m.R2, m.C2, m.Dr, m.Dc));
+                        q.Value = string.Join(' ', parts);
+                    }
+                foreach (var f in ext.Descendants(Xm + "f").ToList()) f.Value = Formulas.FormulaText.MoveRefs(f.Value, sh.Name, m.Src, m.Dest, m.R1, m.C1, m.R2, m.C2, m.Dr, m.Dc);
+                break;
+        }
     }
 
     static readonly XNamespace RNs = XlsxReader.RelNs;

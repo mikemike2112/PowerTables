@@ -25,6 +25,7 @@ public sealed partial class Workbook
     /// <summary>Nomi o aree di stampa modificati: al salvataggio definedNames viene riscritto.</summary>
     public bool NamesDirty;
     public bool Date1904;
+    internal readonly List<ExtOp> ExtOps = [];
     public string? FilePath;
     public StyleTable Styles = StyleTable.CreateDefault();
     public bool Modified { get; set; }

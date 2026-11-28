@@ -114,6 +114,11 @@ public sealed partial class Workbook
                             }
                     foreach (var (sh, ur, uc, cell, nt) in upd) { var x = cell; x.F = new FormulaInfo { Text = nt, CellAttrs = cell.F!.CellAttrs }; Write(sh, ur, uc, x); }
                     MoveBlockRefs(clip.Source, s, sr1, sc1, sr2, sc2, dr, dc);
+                    {   // regole x14 (extLst): spostamento riportato al salvataggio, con l'inverso per Annulla
+                        var xop = new ExtMove(clip.Source.Name, s.Name, sr1, sc1, sr2, sc2, dr, dc); var xinv = new ExtMove(s.Name, clip.Source.Name, sr1 + dr, sc1 + dc, sr2 + dr, sc2 + dc, -dr, -dc);
+                        void Mark() { foreach (var sh in Sheets) sh.LayoutDirty = true; }
+                        ExtOps.Add(xop); Mark(); AddUndo(() => { ExtOps.Add(xinv); Mark(); }, () => { ExtOps.Add(xop); Mark(); });
+                    }
                 }
             }
         });
@@ -474,7 +479,8 @@ public sealed partial class Workbook
                 foreach (var lk in sh.Links) if ((string?)lk.Attribute("location") is { } loc) lk.SetAttributeValue("location", FormulaText.RenameSheet(loc, from, to));
                 sh.CfVersion++; sh.LayoutDirty = true;
             }
-            foreach (var pc in PivotCaches.Where(c => string.Equals(c.SrcSheet, from, StringComparison.OrdinalIgnoreCase))) { pc.SrcSheet = to; pc.Dirty = true; }   // sorgente delle pivot del file
+            foreach (var pc in PivotCaches.Where(c => string.Equals(c.SrcSheet, from, StringComparison.OrdinalIgnoreCase))) { pc.SrcSheet = to; pc.Dirty = true; }
+            ExtOps.Add(new ExtRename(from, to)); foreach (var sh in Sheets) sh.LayoutDirty = true;   // regole x14 che nominano il foglio: si riscrivono al salvataggio   // sorgente delle pivot del file
             NamesDirty = true; InvalidateGraph(); _formulasChanged = true; FormulasChangedSinceOpen = true;
             foreach (var sh in Sheets) foreach (var kv in sh.Cells) if (kv.Value.F != null) _changed.Add((sh, kv.Key));
         }
