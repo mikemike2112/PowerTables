@@ -3,7 +3,7 @@ using System.Text;
 
 namespace PowerTables.Core.Formulas;
 
-public enum T { Num, Str, Ref, Name, Func, Bool, Err, Op, LP, RP, Comma, Semi, LB, RB, Colon, End }
+public enum T { Num, Str, Ref, Name, Func, Bool, Err, Op, LP, RP, Comma, Semi, LB, RB, Colon, Tbl, End }
 
 /// <summary>Una componente di riferimento: cella, solo colonna, o solo riga.</summary>
 public struct RefPart
@@ -67,6 +67,20 @@ public struct Token
 
 public static class Lexer
 {
+    /// <summary>Avanza oltre il gruppo di parentesi quadre che inizia in i (annidate; l'apice ' protegge il carattere seguente).</summary>
+    static void SkipBrackets(string s, ref int i)
+    {
+        int depth = 0;
+        for (; i < s.Length; i++)
+        {
+            char c = s[i];
+            if (c == (char)39) i++;   // apice: protegge il carattere seguente
+            else if (c == '[') depth++;
+            else if (c == ']' && --depth == 0) { i++; return; }
+        }
+        throw new FormatException("parentesi quadra non chiusa");
+    }
+
     static readonly string[] ErrNames = ["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#SPILL!", "#CALC!"];
 
     static readonly System.Text.RegularExpressions.Regex R1C1Like = new(@"^(R(\d+|\[-?\d+\])?(C(\d+|\[-?\d+\])?)?|C(\d+|\[-?\d+\])?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -158,6 +172,11 @@ public static class Lexer
                 {
                     i = j; res.Add(new Token { Kind = T.Func, Text = word, Pos = start, Len = j - start });
                 }
+                else if (j < s.Length && s[j] == '[')
+                {
+                    i = j; SkipBrackets(s, ref i);   // riferimento strutturato: Tabella1[Col], Tabella1[[#This Row],[Col]]
+                    res.Add(new Token { Kind = T.Tbl, Text = s[start..i], Pos = start, Len = i - start });
+                }
                 else if (TryReadRef(s, ref i, null, out var rt2))
                 {
                     res.Add(new Token { Kind = T.Ref, Ref = rt2, Text = s[start..i], Pos = start, Len = i - start });
@@ -182,6 +201,10 @@ public static class Lexer
                     case '{': res.Add(Mk(T.LB, "{", start, 1)); break;
                     case '}': res.Add(Mk(T.RB, "}", start, 1)); break;
                     case ':': res.Add(Mk(T.Colon, ":", start, 1)); break;
+                    case '[':
+                        i = start; SkipBrackets(s, ref i);
+                        if (s[(start + 1)..(i - 1)].All(char.IsAsciiDigit)) throw new FormatException("riferimento a cartella esterna non supportato");
+                        res.Add(new Token { Kind = T.Tbl, Text = s[start..i], Pos = start, Len = i - start }); break;
                     case '+' or '-' or '*' or '/' or '^' or '&' or '=' or '%': res.Add(Mk(T.Op, ch.ToString(), start, 1)); break;
                     case '<':
                         if (i < s.Length && (s[i] == '=' || s[i] == '>')) { res.Add(Mk(T.Op, s.Substring(i - 1, 2), start, 2)); i++; }

@@ -72,6 +72,9 @@ public sealed partial class Workbook
                     try { Collect(Parser.Parse(text), home, acc, ref vol, depth + 1); } catch (FormatException) { }
                 }
                 break;
+            case TblNode tn:
+                try { var rr = StructRef.Resolve(tn.Text, this, home, _colRow, _colCol); acc.Add((rr.Sheet, rr.R1, rr.C1, rr.R2, rr.C2)); } catch (ExcelEx) { }
+                break;
             case UnaryNode u: Collect(u.X, home, acc, ref vol, depth); break;
             case PercentNode p: Collect(p.X, home, acc, ref vol, depth); break;
             case BinNode b: Collect(b.L, home, acc, ref vol, depth); Collect(b.R, home, acc, ref vol, depth); break;
@@ -83,9 +86,12 @@ public sealed partial class Workbook
         }
     }
 
-    List<(Sheet S, int R1, int C1, int R2, int C2)>? Precedents(Sheet s, FormulaInfo f, out bool vol)
+    int _colRow, _colCol;   // cella della formula in esame (per "questa riga" dei riferimenti strutturati)
+
+    List<(Sheet S, int R1, int C1, int R2, int C2)>? Precedents(Sheet s, FormulaInfo f, out bool vol, long key = 0)
     {
         vol = false;
+        (_colRow, _colCol) = key == 0 ? (0, 0) : (Addr.Row(key), Addr.Col(key));
         try
         {
             var acc = new List<(Sheet, int, int, int, int)>();
@@ -97,7 +103,7 @@ public sealed partial class Workbook
 
     void Register(Sheet s, long key, FormulaInfo f)
     {
-        var pre = Precedents(s, f, out bool vol);
+        var pre = Precedents(s, f, out bool vol, key);
         long id = Id(s, key);
         if (vol) _volatile.Add(id);
         if (pre == null) return;
@@ -118,7 +124,7 @@ public sealed partial class Workbook
 
     void Unregister(Sheet s, long key, FormulaInfo f)
     {
-        var pre = Precedents(s, f, out _);
+        var pre = Precedents(s, f, out _, key);
         long id = Id(s, key);
         _volatile.Remove(id);
         if (pre == null) return;

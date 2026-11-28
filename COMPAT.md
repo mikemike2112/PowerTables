@@ -26,7 +26,7 @@ Note sul round-trip:
 - Salvataggio con modifica: si riscrivono solo le righe toccate; le altre righe del foglio sono copiate byte per byte; `<cols>`, unioni, riquadri e filtri sono rigenerati solo se modificati.
   Se una formula è cambiata viene eliminata `calcChain.xml` (Excel la ricostruisce). Misurato con Excel vero (`format-alignment-wrap.xlsx`): la rimozione di `calcChain` non c'entra, anche una modifica di solo valore in una riga nuova fa rimisurare a Excel le righe con testo a capo senza `customHeight` (altezza 100,8 salvata da Excel con colonna ancora larga → 57,6 reale con larghezza 14,77); le righe con altezza personalizzata restano invariate. Non altera il contenuto.
 - Formule matriciali (CSE), tabelle dati e formule dinamiche (Formula2/array dinamici, `cm=`) sono conservate come XML originale con il valore in cache e non vengono ricalcolate.
-  Le celle "spill" sono valori normali. Formule con sintassi non gestita (es. riferimenti strutturati `Tabella[[#This Row],[Col]]`) o funzioni non implementate conservano formula e valore in cache.
+  Le celle "spill" sono valori normali. Formule con sintassi non gestita (riferimenti 3D, cartelle esterne) o funzioni non implementate conservano formula e valore in cache.
 - Righe riscritte: le stringhe diventano `inlineStr`; il testo ricco (runs formattati) delle celle il cui testo non cambia viene riscritto identico dentro `<is>` (test `RichText_SurvivesEditOfAnotherCellInTheSameRow` su Excel vero: formattazione di primo e ultimo carattere uguale prima/dopo; senza la correzione il test fallisce). Limite: se una cella a testo ricco viene spostata (es. ordinamento) la formattazione dei runs si perde; attributi di cella sconosciuti diversi da `cm`/`vm` nelle righe riscritte non sono preservati.
 - Salvataggio atomico (file temporaneo + `File.Replace`).
 
@@ -41,7 +41,7 @@ Differenze di locale note (Excel italiano): conversione numero→testo e `TEXT` 
 la sintassi invariante (`1.5`, `TRUE`); `NUMBERVALUE` senza argomenti, `DATEVALUE` con date locali. I test evitano questi casi o li normalizzano.
 Le formule si digitano nella UI in sintassi inglese con la virgola (non nomi di funzione localizzati).
 
-Limiti del motore: intersezione con lo spazio supportata (stesso foglio, #NULL! se vuota; senza unione con la virgola), riferimenti 3D, riferimenti strutturati; sistema di date 1904: l'app lo applica a visualizzazione, date digitate e funzioni data (`XlDate.Is1904`, impostato all'apertura; non confrontato con Excel vero);
+Limiti del motore: intersezione con lo spazio supportata (stesso foglio, #NULL! se vuota; senza unione con la virgola), riferimenti 3D; riferimenti strutturati di tabella supportati (`Tab[Col]`, `[@Col]`, `[#This Row]`, `[#Headers]`, `[#Data]`, `[#All]`, `[#Totals]`, intervalli di colonne), non aggiornati nei fogli quando si rinomina una tabella o una colonna; sistema di date 1904: l'app lo applica a visualizzazione, date digitate e funzioni data (`XlDate.Is1904`, impostato all'apertura; non confrontato con Excel vero);
 `MATCH`/`VLOOKUP` approssimati su dati non ordinati usano una ricerca binaria sui soli elementi dello stesso tipo (Excel su dati non ordinati ha comportamento non definito);
 cicli: le celle del ciclo valgono 0 e sono elencate (`Workbook.Cycles`), calcolo iterativo non supportato.
 

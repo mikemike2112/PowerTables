@@ -95,4 +95,44 @@ public class TablesTests
         Assert.Equal(0, Errors(p));
         Assert.Equal(2, Entries(p).Count(e => e.StartsWith("xl/tables/table")));
     }
+
+    [Theory]
+    [InlineData("SUM(Dati[Qta])", 20.0)]
+    [InlineData("SUM(Dati[[#All],[Qta]])", 20.0)]
+    [InlineData("SUM(Dati[[#Data],[Prezzo]])", 6.0)]
+    [InlineData("COUNTA(Dati[#Headers])", 5.0)]
+    [InlineData("SUM(Dati[[Qta]:[Prezzo]])", 26.0)]
+    [InlineData("SUM(Dati[[#Headers],[Qta]:[Prezzo]])", 0.0)]
+    [InlineData("SUM(Dati[Qta])+SUM(Dati[Prezzo])", 26.0)]
+    [InlineData("Dati[[#This Row],[Qta]]*2", 20.0)]
+    [InlineData("[@Qta]*[@Prezzo]", 20.0)]
+    [InlineData("[@[Qta]]+1", 11.0)]
+    [InlineData("SUM(Dati[Qta] Dati[[#Data],[Prezzo]])", CellError.Null)]
+    [InlineData("SUM(Dati[Manca])", CellError.Ref)]
+    [InlineData("SUM(Altra[Qta])", CellError.Ref)]
+    public void StructuredReferences(string f, object expected)
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        wb.Do("x", () =>
+        {
+            wb.SetValue(s, 1, 1, "Voce"); wb.SetValue(s, 1, 2, "Qta"); wb.SetValue(s, 1, 3, "Prezzo"); wb.SetValue(s, 1, 5, "Calc");
+            wb.SetValue(s, 2, 1, "a"); wb.SetValue(s, 2, 2, 5.0); wb.SetValue(s, 2, 3, 1.0);
+            wb.SetValue(s, 3, 1, "b"); wb.SetValue(s, 3, 2, 10.0); wb.SetValue(s, 3, 3, 2.0);   // riga 3: Qta 10, Prezzo 2
+            wb.SetValue(s, 4, 1, "c"); wb.SetValue(s, 4, 2, 5.0); wb.SetValue(s, 4, 3, 3.0);
+        });
+        wb.CreateTable(s, 1, 1, 4, 5, true, null, "Dati");
+        wb.Do("f", () => wb.SetFormula(s, 3, 5, f));   // E3, dentro la riga 3 della tabella
+        Assert.Equal(expected, s.GetValue(3, 5));
+        wb.Do("m", () => wb.SetValue(s, 4, 2, 100.0));  // la dipendenza segue: Qta cambia, il risultato si aggiorna
+        if (f == "SUM(Dati[Qta])") Assert.Equal(115.0, s.GetValue(3, 5));
+    }
+
+    [Fact]
+    public void StructuredReferencesSurviveShiftAndTotalsRow()
+    {
+        Assert.Equal("Dati[[#This Row],[Qta]]*A2", PowerTables.Core.Formulas.FormulaText.Shift("Dati[[#This Row],[Qta]]*A1", 1, 0));
+        Assert.Equal("[@[Qta x]]", PowerTables.Core.Formulas.FormulaText.Shift("[@[Qta x]]", 3, 3));
+        Assert.Equal("SUM(Dati[[#This Row],[Qta]],A1)", PowerTables.Core.Formulas.FormulaText.FromUser("SOMMA(Dati[[#Questa riga];[Qta]];A1)"));
+        Assert.Throws<PowerTables.Core.Formulas.UnsupportedEx>(() => PowerTables.Core.Formulas.Evaluator.EvalFormula("[1]Foglio1!A1", null!));   // cartella esterna: resta non supportata
+    }
 }

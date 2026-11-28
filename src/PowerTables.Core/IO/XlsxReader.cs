@@ -101,7 +101,7 @@ public static class XlsxReader
                     XElement td;
                     using (var ts = tp.GetStream(FileMode.Open, FileAccess.Read)) td = LoadXml(ts).Root!;
                     if (Addr.TryParseRange((string?)td.Attribute("ref") ?? "", out var tr1, out var tc1, out var tr2, out var tc2))
-                        sh.Tables.Add(new TableDef { Name = (string?)td.Attribute("displayName") ?? (string?)td.Attribute("name") ?? "", R1 = tr1, C1 = tc1, R2 = tr2, C2 = tc2, Style = (string?)td.Element(m + "tableStyleInfo")?.Attribute("name") ?? "", NoHeader = (int?)td.Attribute("headerRowCount") == 0, PartRel = wsp.GetIdOfPart(tp) });
+                        sh.Tables.Add(new TableDef { Name = (string?)td.Attribute("displayName") ?? (string?)td.Attribute("name") ?? "", R1 = tr1, C1 = tc1, R2 = tr2, C2 = tc2, Style = (string?)td.Element(m + "tableStyleInfo")?.Attribute("name") ?? "", NoHeader = (int?)td.Attribute("headerRowCount") == 0, Totals = (int?)td.Attribute("totalsRowCount") >= 1, PartRel = wsp.GetIdOfPart(tp) });
                 }
                 catch (XmlException) { }   // tabella illeggibile: resta intatta nel file
             }

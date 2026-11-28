@@ -62,6 +62,12 @@ public static class FormulaText
                         if (!Fns.Exists(n) && FunctionCatalog.EnglishOf(n) is { } en) return en;
                         return null;
                     }
+                case T.Tbl:   // specificatori italiani dei riferimenti strutturati → nomi del file
+                    {
+                        string x = t.Text.Replace(';', ',');
+                        foreach (var (it, en) in new[] { ("#Questa riga", "#This Row"), ("#Tutto", "#All"), ("#Dati", "#Data"), ("#Intestazioni", "#Headers"), ("#Totali", "#Totals") }) x = x.Replace(it, en, StringComparison.OrdinalIgnoreCase);
+                        return x == t.Text ? null : x;
+                    }
                 case T.Name when t.Text.Equals("VERO", StringComparison.OrdinalIgnoreCase): return "TRUE";
                 case T.Name when t.Text.Equals("FALSO", StringComparison.OrdinalIgnoreCase): return "FALSE";
                 default: return null;

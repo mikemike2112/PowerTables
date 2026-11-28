@@ -34,7 +34,7 @@ Non è stato possibile pilotare la UI con mouse/tastiera in modo automatico (nie
 - [x] P0 Elenco funzioni scrivendo `=` (filtro mentre si digita, Tab completa), selezione dinamica dei riferimenti (clic, trascinamento, frecce, Maiusc+frecce; mai assoluti da soli; il clic in un punto non valido non conferma)
 - [x] P0 Scheda Formule: Inserisci funzione (ricerca per nome inglese/italiano) e categorie Finanziarie, Logiche, Testo, Data e ora, Ricerca e riferimento, Matematiche, Statistiche
 - [x] P0 Nomi di funzione italiani e separatore `;` con virgola decimale digitati a mano (`=SOMMA(A1;A2;0,5)`): nel file restano nomi inglesi e virgola
-- [ ] P1 Riferimenti strutturati di tabella, riferimenti 3D, intersezione, calcolo iterativo, funzioni mancanti (statistiche avanzate, `IRR`, `RATE`, `FILTER`/`SORT`/`UNIQUE` come array dinamici, `LET`/`LAMBDA`)
+- [ ] P1 Riferimenti 3D, intersezione, calcolo iterativo, funzioni mancanti (statistiche avanzate, `IRR`, `RATE`, `FILTER`/`SORT`/`UNIQUE` come array dinamici, `LET`/`LAMBDA`)
 - [x] P1 Definisci nome e Gestione nomi (`NamesTests`)
 - [ ] P1 Controllo errori, Valuta formula, precedenti/dipendenti
 
@@ -87,3 +87,4 @@ Non è stato possibile pilotare la UI con mouse/tastiera in modo automatico (nie
 - [x] Quinto giro: operatore di intersezione (spazio) tra riferimenti/nomi (`SUM(A1:A9 B2:C2)`, #NULL! se vuota, #VALUE! tra fogli diversi); Da testo/CSV importa in un foglio nuovo (nome del file) invece di sovrascrivere il corrente.
 - [x] Quinto giro (2): Rinomina foglio aggiorna anche convalide/formattazioni condizionali e collegamenti interni che nominano il foglio. Nuove funzioni (verificate su valori noti di Excel, non confrontate con Excel vero): SUMSQ, COMBIN, PERMUT, SQRTPI, QUARTILE(.INC), SLOPE, INTERCEPT, RSQ, FORECAST(.LINEAR), COVAR/COVARIANCE.P/.S, GEOMEAN, HARMEAN, AVEDEV, DEVSQ, SLN, EFFECT, NOMINAL, DAYS360, IRR, RATE (con nomi italiani).
 - [x] Quinto giro (3): file con date 1904 (nati su Mac) mostravano e producevano date sfasate di 4 anni: ora visualizzazione, date digitate e funzioni data seguono il sistema del file. Rinomina foglio riscrive anche le formule matriciali/dinamiche.
+- [x] Quinto giro (4): riferimenti strutturati di tabella (`Vendite[Q1]`, `[@Q1]`, `Vendite[[#This Row],[Q1]]`, `[#All]`, `[#Headers]`, `[#Data]`, `[#Totals]`, `[[A]:[B]]`) calcolati e seguiti nelle dipendenze, anche digitati con i nomi italiani (`#Questa riga`, `;`); prima restavano al valore in cache e copia/incolla non spostava i riferimenti A1 nella stessa formula. Rinominare una tabella o una colonna NON riscrive le formule che la citano.

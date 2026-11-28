@@ -164,6 +164,7 @@ public static class Evaluator
             case MissingNode: return Missing.I;
             case RefNode x: return ResolveRef(x.R, cx);
             case NameNode x: return ResolveName(x.Name, cx);
+            case TblNode x: return StructRef.Resolve(x.Text, cx.Wb, cx.Sheet, cx.Row, cx.Col);
             case UnaryNode u:
                 {
                     var v = Operand(Eval(u.X, cx), cx);

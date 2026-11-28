@@ -8,6 +8,8 @@ public sealed record ErrNode(CellError V) : Node;
 public sealed record MissingNode : Node;
 public sealed record RefNode(RefToken R) : Node;
 public sealed record NameNode(string Name) : Node;
+/// <summary>Riferimento strutturato di tabella, testo originale (es. Tabella1[[#This Row],[Col]]).</summary>
+public sealed record TblNode(string Text) : Node;
 public sealed record UnaryNode(char Op, Node X) : Node;
 public sealed record PercentNode(Node X) : Node;
 public sealed record BinNode(string Op, Node L, Node R) : Node;
@@ -77,7 +79,7 @@ public sealed class Parser
     {
         if (IsOp("-") || IsOp("+")) { char op = Cur.Text[0]; _p++; return new UnaryNode(op, Unary()); }
         var n = Primary();
-        while (Cur.Kind is T.Ref or T.Name) n = new BinNode(" ", n, Primary());   // operatore di intersezione (spazio): due operandi di riferimento senza operatore in mezzo
+        while (Cur.Kind is T.Ref or T.Name or T.Tbl) n = new BinNode(" ", n, Primary());   // operatore di intersezione (spazio): due operandi di riferimento senza operatore in mezzo
         while (IsOp("%")) { _p++; n = new PercentNode(n); }
         return n;
     }
@@ -96,6 +98,7 @@ public sealed class Parser
                 if (Cur.Kind == T.Colon && !t.Ref!.IsRange) throw new FormatException("operatore ':' tra riferimenti non supportato");
                 return new RefNode(t.Ref!);
             case T.Name: _p++; return new NameNode(t.Text);
+            case T.Tbl: _p++; return new TblNode(t.Text);
             case T.LP:
                 {
                     _p++; var n = Comparison();

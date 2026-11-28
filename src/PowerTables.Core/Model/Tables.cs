@@ -10,6 +10,7 @@ public sealed class TableDef
     internal string? PartRel;
     internal bool Dirty;      // area cambiata rispetto al file
     public bool NoHeader;     // letta da un file con headerRowCount=0
+    public bool Totals;       // letta da un file con totalsRowCount>=1 (l'ultima riga dell'area è la riga dei totali)
     public bool Pending => PartRel == null;
 
     public TableDef Clone() => (TableDef)MemberwiseClone();
