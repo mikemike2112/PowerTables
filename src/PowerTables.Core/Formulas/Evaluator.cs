@@ -149,6 +149,7 @@ public static class Evaluator
 
     public static object? Finish(object? v, EvalCtx cx)
     {
+        if (v is MultiRef) return CellError.Value;
         v = V.Scalar(v, cx);
         return v is Missing ? null : v;
     }
@@ -172,6 +173,14 @@ public static class Evaluator
                 }
             case PercentNode p:
                 return Map1(Operand(Eval(p.X, cx), cx), cx, e => Ops.Arith("/", e, 100.0));
+            case BinNode { Op: "," } b:
+                {
+                    var l = Eval(b.L, cx); var r = Eval(b.R, cx);
+                    if (l is CellError) return l; if (r is CellError) return r;
+                    var areas = new List<RangeRef>();
+                    foreach (var x in new[] { l, r }) { if (x is RangeRef rr) areas.Add(rr); else if (x is MultiRef mr) areas.AddRange(mr.Areas); else return CellError.Value; }
+                    return new MultiRef(areas);
+                }
             case BinNode { Op: " " } b:
                 {
                     var l = Eval(b.L, cx); var r = Eval(b.R, cx);
@@ -200,6 +209,7 @@ public static class Evaluator
 
     static object? Operand(object? v, EvalCtx cx)
     {
+        if (v is MultiRef) throw new ExcelEx(CellError.Value);
         if (v is RangeRef r)
             return cx.ArrayMode > 0 ? (r.IsSingle ? r.At(0, 0) : new Arr(V.Matrix(r))) : V.Scalar(v, cx);
         if (v is Arr a) return cx.ArrayMode > 0 ? a : a.V[0, 0];

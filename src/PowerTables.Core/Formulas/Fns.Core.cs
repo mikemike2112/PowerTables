@@ -79,6 +79,7 @@ public static partial class Fns
             Check(a.Length, min, max);
             var vals = new object?[a.Length];
             for (int i = 0; i < a.Length; i++) vals[i] = a[i] is MissingNode ? Missing.I : Evaluator.Eval(a[i], cx);
+            if (max >= 255 && vals.Any(v => v is MultiRef)) vals = vals.SelectMany(v => v is MultiRef m ? m.Areas.Cast<object?>() : [v]).ToArray();   // unione: ogni area diventa un argomento
             return f(cx, vals);
         };
     }

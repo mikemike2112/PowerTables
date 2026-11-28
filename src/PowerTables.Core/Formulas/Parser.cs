@@ -102,6 +102,7 @@ public sealed class Parser
             case T.LP:
                 {
                     _p++; var n = Comparison();
+                    while (Cur.Kind == T.Comma) { _p++; n = new BinNode(",", n, Comparison()); }   // unione di riferimenti
                     if (Cur.Kind != T.RP) throw new FormatException("atteso ')'");
                     _p++; return n;
                 }

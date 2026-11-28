@@ -65,6 +65,16 @@ public class EngineBasicTests
     [InlineData("RATE(48,-200,8000)", 0.0077014724882)]
     public void MoreFunctions(string f, double expected) => Assert.Equal(expected, Assert.IsType<double>(Calc(f)), 5e-6);
 
+    [Theory]
+    [InlineData("SUM((A1,A2))", 30.0)]
+    [InlineData("SUM((A1:A2,A1))", 40.0)]
+    [InlineData("COUNT((A1:A3,A1))", 3.0)]
+    [InlineData("MAX((A1,A2),5)", 20.0)]
+    [InlineData("SUM((A1,A2) A2)", CellError.Value)]   // ponytail: intersezione di un'unione non supportata
+    public void UnionOperator(string f, object expected) => Assert.Equal(expected, Calc(f));
+
+    [Fact] public void UnionAloneIsValueError() => Assert.Equal(CellError.Value, Calc("(A1,A2)"));
+
     [Fact] public void DivZero() => Assert.Equal(CellError.Div0, Calc("1/0"));
 
     [Fact]

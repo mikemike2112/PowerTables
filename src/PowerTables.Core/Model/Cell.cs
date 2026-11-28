@@ -89,6 +89,9 @@ public sealed class RangeRef(Sheet sheet, int r1, int c1, int r2, int c2)
     public object? At(int i, int j) => Sheet.GetValue(R1 + i, C1 + j);
 }
 
+/// <summary>Unione di riferimenti (A1:A3,C1:C3): solo come argomento di funzioni con numero variabile di argomenti (SUM, COUNT...), dove le aree si espandono in argomenti separati.</summary>
+public sealed class MultiRef(List<RangeRef> areas) { public readonly List<RangeRef> Areas = areas; }
+
 /// <summary>Matrice di valori (risultato di operazioni array o costanti {..}).</summary>
 public sealed class Arr(object?[,] v)
 {
