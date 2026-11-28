@@ -17,7 +17,8 @@ public sealed partial class GridCanvas : FrameworkElement
     public Workbook Wb { get; private set; } = null!;
     public Sheet Sheet { get; private set; } = null!;
     public readonly GridMetrics M = new();
-    public int ActiveRow = 1, ActiveCol = 1, AnchorRow = 1, AnchorCol = 1;
+    /// <summary>Cella attiva (dove si scrive), ancora e angolo opposto della selezione: come in Excel, trascinando o con Maiusc l'attiva resta l'ancora.</summary>
+    public int ActiveRow = 1, ActiveCol = 1, AnchorRow = 1, AnchorCol = 1, EndRow = 1, EndCol = 1;
     public double ScrollX, ScrollY;
     public CultureInfo Culture = CultureInfo.CurrentCulture;
 
@@ -35,7 +36,7 @@ public sealed partial class GridCanvas : FrameworkElement
     public ClipData? Marching { get => _clipRect; set { _clipRect = value; InvalidateVisual(); } }
 
     public (int R1, int C1, int R2, int C2) Selection =>
-        (Math.Min(AnchorRow, ActiveRow), Math.Min(AnchorCol, ActiveCol), Math.Max(AnchorRow, ActiveRow), Math.Max(AnchorCol, ActiveCol));
+        (Math.Min(AnchorRow, EndRow), Math.Min(AnchorCol, EndCol), Math.Max(AnchorRow, EndRow), Math.Max(AnchorCol, EndCol));
 
     public GridCanvas()
     {
@@ -50,7 +51,7 @@ public sealed partial class GridCanvas : FrameworkElement
         if (Wb != null) Wb.Changed -= OnWbChanged;
         Wb = wb; Sheet = s; wb.Changed += OnWbChanged;
         M.Rebuild(s);
-        ActiveRow = ActiveCol = AnchorRow = AnchorCol = 1; ScrollX = ScrollY = 0;
+        ActiveRow = ActiveCol = AnchorRow = AnchorCol = EndRow = EndCol = 1; ScrollX = ScrollY = 0;
         _fmtCache.Clear();
         InvalidateVisual(); SelectionChanged?.Invoke(); ViewChanged?.Invoke();
     }
@@ -477,15 +478,15 @@ public sealed partial class GridCanvas : FrameworkElement
     public void Select(int r, int c, bool extend = false, bool ensure = true)
     {
         r = Math.Clamp(r, 1, Addr.MaxRow); c = Math.Clamp(c, 1, Addr.MaxCol);
-        ActiveRow = r; ActiveCol = c;
-        if (!extend) { AnchorRow = r; AnchorCol = c; }
+        if (!extend) { ActiveRow = AnchorRow = r; ActiveCol = AnchorCol = c; }
+        EndRow = r; EndCol = c;
         if (ensure) EnsureVisible(r, c);
         InvalidateVisual(); SelectionChanged?.Invoke();
     }
 
     public void SelectRange(int r1, int c1, int r2, int c2)
     {
-        AnchorRow = r1; AnchorCol = c1; ActiveRow = r2; ActiveCol = c2;
+        AnchorRow = ActiveRow = r1; AnchorCol = ActiveCol = c1; EndRow = r2; EndCol = c2;
         InvalidateVisual(); SelectionChanged?.Invoke();
     }
 
@@ -526,15 +527,17 @@ public sealed partial class GridCanvas : FrameworkElement
         bool ctrl = (mods & ModifierKeys.Control) != 0, shift = (mods & ModifierKeys.Shift) != 0;
         int dr = 0, dc = 0;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        bool ext = shift && key is not (Key.Tab or Key.Enter);
+        int br = ext ? EndRow : ActiveRow, bc = ext ? EndCol : ActiveCol;   // da dove si muove il cursore: con Maiusc dall'angolo mobile
         switch (key)
         {
             case Key.Up: dr = -1; break; case Key.Down: dr = 1; break;
             case Key.Left: dc = -1; break; case Key.Right: dc = 1; break;
             case Key.Tab: dc = shift ? -1 : 1; shift = false; break;
             case Key.Enter: dr = shift ? -1 : 1; shift = false; break;
-            case Key.PageDown: Select(ActiveRow + (int)(ViewH / 20), ActiveCol, shift); e.Handled = true; return;
-            case Key.PageUp: Select(ActiveRow - (int)(ViewH / 20), ActiveCol, shift); e.Handled = true; return;
-            case Key.Home: Select(ctrl ? 1 : ActiveRow, 1, shift); e.Handled = true; return;
+            case Key.PageDown: Select(br + (int)(ViewH / 20), bc, shift); e.Handled = true; return;
+            case Key.PageUp: Select(br - (int)(ViewH / 20), bc, shift); e.Handled = true; return;
+            case Key.Home: Select(ctrl ? 1 : br, 1, shift); e.Handled = true; return;
             case Key.End when ctrl: Select(Math.Max(1, Sheet.MaxRow), Math.Max(1, Sheet.MaxCol), shift); e.Handled = true; return;
             case Key.F2: EditRequested?.Invoke(null); e.Handled = true; return;
             case Key.Delete: ClearSelection(); e.Handled = true; return;
@@ -555,9 +558,9 @@ public sealed partial class GridCanvas : FrameworkElement
             bool multi = r1 != r2 || c1 != c2;
             if (multi) { MoveWithin(dr, dc, r1, c1, r2, c2); return; }
         }
-        if (ctrl && key is Key.Up or Key.Down or Key.Left or Key.Right && Jump(ActiveRow, ActiveCol, dr, dc) == 1) { Select(_jr, _jc, shift); return; }
+        if (ctrl && key is Key.Up or Key.Down or Key.Left or Key.Right && Jump(br, bc, dr, dc) == 1) { Select(_jr, _jc, shift); return; }
         // salta le unioni
-        int nr = ActiveRow, nc = ActiveCol;
+        int nr = br, nc = bc;
         var mg = Sheet.MergeAt(nr, nc);
         if (mg != null) { if (dr > 0) nr = mg.Value.R2; if (dc > 0) nc = mg.Value.C2; if (dr < 0) nr = mg.Value.R1; if (dc < 0) nc = mg.Value.C1; }
         nr += dr; nc += dc;
@@ -695,18 +698,17 @@ public sealed partial class GridCanvas : FrameworkElement
                 {
                     AutoScroll(p);
                     int r = RowAtY(Math.Clamp(p.Y, HeaderH + 1, Math.Max(HeaderH + 2, ActualHeight - 1))), c = ColAtX(Math.Clamp(p.X, HeaderW + 1, Math.Max(HeaderW + 2, ActualWidth - 1)));
-                    if (r != ActiveRow || c != ActiveCol) { ActiveRow = r; ActiveCol = c; InvalidateVisual(); SelectionChanged?.Invoke(); }
+                    if (r != EndRow || c != EndCol) { EndRow = r; EndCol = c; InvalidateVisual(); SelectionChanged?.Invoke(); }
                     break;
                 }
-            case Drag.ColHeader: { int c = ColAtX(Math.Clamp(p.X, HeaderW + 1, ActualWidth - 1)); AutoScroll(p); if (c != ActiveCol) { ActiveCol = c; InvalidateVisual(); SelectionChanged?.Invoke(); } break; }
-            case Drag.RowHeader: { int r = RowAtY(Math.Clamp(p.Y, HeaderH + 1, ActualHeight - 1)); AutoScroll(p); if (r != ActiveRow) { ActiveRow = r; InvalidateVisual(); SelectionChanged?.Invoke(); } break; }
+            case Drag.ColHeader: { int c = ColAtX(Math.Clamp(p.X, HeaderW + 1, ActualWidth - 1)); AutoScroll(p); if (c != EndCol) { EndCol = c; InvalidateVisual(); SelectionChanged?.Invoke(); } break; }
+            case Drag.RowHeader: { int r = RowAtY(Math.Clamp(p.Y, HeaderH + 1, ActualHeight - 1)); AutoScroll(p); if (r != EndRow) { EndRow = r; InvalidateVisual(); SelectionChanged?.Invoke(); } break; }
             case Drag.ResizeCol: { double w = Math.Max(0, _resizeOrig + p.X - _resizeStart); Sheet.ColInfoFor(_resizeIdx).Width = Math.Max(0.1, w / GridMetrics.CharPx); Sheet.ColInfoFor(_resizeIdx).CustomWidth = true; M.Rebuild(Sheet); InvalidateVisual(); break; }
             case Drag.ResizeRow: { double h = Math.Max(2, _resizeOrig + p.Y - _resizeStart); var ri = Sheet.RowInfoFor(_resizeIdx); ri.Height = h * 72 / 96; ri.CustomHeight = true; M.Rebuild(Sheet); InvalidateVisual(); break; }
             case Drag.Fill:
                 {
                     int r = RowAtY(Math.Clamp(p.Y, HeaderH + 1, ActualHeight - 1)), c = ColAtX(Math.Clamp(p.X, HeaderW + 1, ActualWidth - 1));
                     AutoScroll(p);
-                    ActiveRow = Math.Max(r, _fillR1); ActiveCol = Math.Max(c, _fillC1);
                     // direzione prevalente
                     bool vert = r > _fillR2 || r < _fillR1 ? Math.Abs(r - (r < _fillR1 ? _fillR1 : _fillR2)) >= (c > _fillC2 || c < _fillC1 ? Math.Abs(c - (c < _fillC1 ? _fillC1 : _fillC2)) : 0) : false;
                     _fillTargetR = r; _fillTargetC = c; _fillVert = vert || (c >= _fillC1 && c <= _fillC2);

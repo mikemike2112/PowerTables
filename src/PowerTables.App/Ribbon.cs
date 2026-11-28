@@ -304,7 +304,7 @@ public partial class MainWindow
         frz = (Button)Small("Blocca riquadri", "freeze", () => DropMenu(frz!, ("Blocca riga superiore", () => Wb.SetFreeze(Cur, 1, 0)), ("Blocca prima colonna", () => Wb.SetFreeze(Cur, 0, 1)), ("Blocca riquadri fino alla selezione", () => Wb.SetFreeze(Cur, G.ActiveRow - 1, G.ActiveCol - 1)), ("Sblocca riquadri", () => Wb.SetFreeze(Cur, 0, 0))), true);
         return Tab("Visualizza",
             Group("Visualizzazioni cartella di lavoro", Large("Normale", "gridview", () => SetView(0)), Large("Anteprima interruzioni di pagina", "page", () => SetView(2)), Small("Layout di pagina", "page", () => SetView(1))),
-            Group("Mostra", Col(_ckGrid = (CheckBox)Check("Griglia", true, v => { Cur.ShowGridLines = v; Cur.LayoutDirty = true; G.InvalidateVisual(); }), Check("Barra della formula", true, v => FormulaRow.Visibility = v ? Visibility.Visible : Visibility.Collapsed), _ckHead = (CheckBox)Check("Intestazioni", true, v => { Cur.ShowHeadings = v; Cur.LayoutDirty = true; G.InvalidateVisual(); DumpState(); }))),
+            Group("Mostra", Col(_ckGrid = (CheckBox)Check("Griglia", true, v => { Cur.ShowGridLines = v; Cur.LayoutDirty = true; G.InvalidateVisual(); UpdateProbe(); }), Check("Barra della formula", true, v => FormulaRow.Visibility = v ? Visibility.Visible : Visibility.Collapsed), _ckHead = (CheckBox)Check("Intestazioni", true, v => { Cur.ShowHeadings = v; Cur.LayoutDirty = true; G.InvalidateVisual(); DumpState(); UpdateProbe(); }))),
             Group("Zoom", Large("Zoom", "zoom", () => AskZoom()), Large("100%", "zoom", () => SetZoom(100))),
             Group("Finestra", Col(Small("Nuova finestra", "window", NewWindow), frz)));
     }
