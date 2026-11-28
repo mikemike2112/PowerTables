@@ -62,6 +62,13 @@ public class FuzzTests
             }
             try { XlsxWriter.Save(wb, p); var rw = XlsxReader.Open(p); for (int si = 0; si < wb.Sheets.Count; si++) foreach (var kv in wb.Sheets[si].Cells) { int rr = Addr.Row(kv.Key), cc = Addr.Col(kv.Key); var a = wb.Sheets[si].GetValue(rr, cc); var b = rw.Sheets[si].GetValue(rr, cc); if (!Equals(a, b) && !(a is double da && b is double db && Math.Abs(da - db) < 1e-9)) { bad++; log.AppendLine($"seed {seed} diff sheet{si} {Addr.A1(rr, cc)}: [{a}] vs [{b}] f={kv.Value.F?.Text}"); break; } } using var d = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(p, false); var errs = new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(d).Take(2).ToList(); if (errs.Count > 0) { bad++; log.AppendLine($"seed {seed} validator: {errs[0].Description} @ {errs[0].Path?.XPath}"); } }
             catch (Exception e) { bad++; log.AppendLine($"seed {seed} final: {e.GetType().Name}: {e.Message}"); }
+            // annullando tutto si torna al foglio vuoto (stessi fogli, nessuna cella)
+            try
+            {
+                int guard = 0; while (wb.CanUndo && guard++ < 5000) wb.Undo();
+                foreach (var shx in wb.Sheets) if (shx.Cells.Any(kv => !kv.Value.IsEmpty)) { bad++; log.AppendLine($"seed {seed} undo-all: {shx.Name} ha ancora celle, es. {Addr.A1(Addr.Row(shx.Cells.First(kv => !kv.Value.IsEmpty).Key), Addr.Col(shx.Cells.First(kv => !kv.Value.IsEmpty).Key))}"); break; }
+            }
+            catch (Exception e) { bad++; log.AppendLine($"seed {seed} undo-all: {e.GetType().Name}: {e.Message}"); }
         }
         File.WriteAllText(Path.Combine(TestUtil.Root, "tests", "work", "fuzz-log.txt"), log.ToString());
         Assert.True(bad == 0, log.ToString().Substring(0, Math.Min(3000, log.Length)));
