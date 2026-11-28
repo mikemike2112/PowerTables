@@ -454,4 +454,35 @@ public class BugfixTests
         Assert.Equal(1.0, s.GetValue(3, 1)); Assert.Equal(1.0, s.GetValue(3, 3));
         wb.Undo(); Assert.Equal(2.0, s.GetValue(3, 1));
     }
+
+    [Fact]
+    public void InsertCellsMovesRulesValidationsAndLinks()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        wb.Do("x", () => { for (int r = 1; r <= 5; r++) wb.SetValue(s, r, 1, r * 1.0); });
+        wb.AddCondFormat(s, 4, 1, 5, 1, new CfSpec("cellIs", "greaterThan", "2", null, null, "FF9C0006", "FFFFC7CE", false));   // A4:A5
+        wb.SetValidation(s, 5, 1, 5, 1, new DvSpec("whole", "between", "1", "9"));                                              // A5
+        wb.SetHyperlink(s, 4, 1, null, "Foglio1!A5", "vai");
+        wb.InsertCells(s, 2, 1, 3, 1, true);                                                                                    // 2 celle in A2:A3, giu
+        Assert.Equal("A6:A7", (string?)s.CondFmt[0].Attribute("sqref")); Assert.Equal("A7", (string?)s.DataVal[0].Attribute("sqref"));
+        Assert.Equal("A6", (string?)s.Links[0].Attribute("ref")); Assert.Equal("Foglio1!A7", (string?)s.Links[0].Attribute("location"));
+        wb.Undo();
+        Assert.Equal("A4:A5", (string?)s.CondFmt[0].Attribute("sqref")); Assert.Equal("A5", (string?)s.DataVal[0].Attribute("sqref")); Assert.Equal("A4", (string?)s.Links[0].Attribute("ref"));
+        wb.DeleteCells(s, 5, 1, 5, 1, true);                                                                                    // elimina A5: la convalida sparisce
+        Assert.Empty(s.DataVal); Assert.Equal("A4:A4", (string?)s.CondFmt[0].Attribute("sqref") is "A4" ? "A4:A4" : (string?)s.CondFmt[0].Attribute("sqref"));
+        wb.Undo(); Assert.Single(s.DataVal);
+    }
+
+    [Fact]
+    public void InsertLinesRefusesToMoveArrayFormulas()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        s.Put(3, 1, new Cell { Kind = CellKind.Num, Num = 1, F = new FormulaInfo { Text = "A1:A2", RawF = "<f t=\"array\" ref=\"A3:A4\">A1:A2</f>" } });
+        Assert.Throws<InvalidOperationException>(() => wb.InsertLines(s, true, 2, 1));
+        Assert.Throws<InvalidOperationException>(() => wb.InsertCells(s, 1, 1, 1, 1, true));
+        wb.InsertLines(s, true, 4, 1);   // sotto la formula: nessun problema
+        Assert.NotNull(s.Get(3, 1).F);
+        wb.DeleteLines(s, true, 3, 1);   // eliminarla è lecito
+        Assert.Null(s.Get(3, 1).F);
+    }
 }

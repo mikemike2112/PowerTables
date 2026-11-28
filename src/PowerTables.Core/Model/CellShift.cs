@@ -11,7 +11,7 @@ public sealed partial class Workbook
     public void DeleteCells(Sheet s, int r1, int c1, int r2, int c2, bool shiftUp) => ShiftCells(s, r1, c1, r2, c2, shiftUp, false);
 
     /// <summary>Spostamento di celle singole. Rifiutato (InvalidOperationException, nulla cambia) se tocca celle unite attraversate dal bordo, tabelle, filtri o formule matriciali.
-    /// ponytail: i riferimenti che attraversano il bordo della fascia non si estendono, e formattazioni condizionali/convalide/collegamenti non si spostano → estendere come Inserisci righe.</summary>
+    /// ponytail: i riferimenti che attraversano il bordo della fascia non si estendono, e regole x14 (extLst) non si spostano.</summary>
     void ShiftCells(Sheet s, int r1, int c1, int r2, int c2, bool vertical, bool insert)
     {
         if (r2 < r1) (r1, r2) = (r2, r1);
@@ -50,6 +50,7 @@ public sealed partial class Workbook
         var oldCmts = new Dictionary<long, CellComment>(s.Comments); var oldMerges = new List<MergeRange>(s.Merges);
         var oldNames = new Dictionary<string, string>(Names); var oldLocal = new Dictionary<(int, string), string>(LocalNames);
         var oldPrint = Sheets.Select(x => x.PrintArea).ToArray();
+        var oldSecs = Sheets.Select(x => (x, CloneList(x.CondFmt), CloneList(x.DataVal), CloneList(x.Links))).ToList();
         long Map(long k, out bool gone)
         {
             gone = false; int r = Addr.Row(k), c = Addr.Col(k);
@@ -58,6 +59,34 @@ public sealed partial class Workbook
             if (!insert && a < at + n) { gone = true; return 0; }
             int na = a + count;
             return vertical ? Addr.Key(na, c) : Addr.Key(r, na);
+        }
+        // formattazioni condizionali, convalide, collegamenti: intervalli e formule seguono lo spostamento
+        string AdjRef(string text, string host) => FormulaText.AdjustLines(text, host, s.Name, vertical, at, count, p1, p2);
+        void AdjustSections()
+        {
+            foreach (var sh in Sheets)
+            {
+                bool own = ReferenceEquals(sh, s);
+                foreach (var list in new[] { sh.CondFmt, sh.DataVal })
+                {
+                    foreach (var e in list.ToList())
+                    {
+                        if (own && (string?)e.Attribute("sqref") is { } sq)
+                        {
+                            string nq = string.Join(' ', sq.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => AdjRef(x, s.Name)).Where(x => !x.Contains("#REF!")));
+                            if (nq.Length == 0) { list.Remove(e); continue; }
+                            e.SetAttributeValue("sqref", nq);
+                        }
+                        foreach (var fe in e.Descendants().Where(x => x.Name.LocalName is "formula" or "formula1" or "formula2")) fe.Value = AdjRef(fe.Value, sh.Name);
+                    }
+                }
+                foreach (var lk in sh.Links)
+                {
+                    if (own && (string?)lk.Attribute("ref") is { } rf) lk.SetAttributeValue("ref", AdjRef(rf, s.Name) is var nr && !nr.Contains("#REF!") ? nr : rf);   // ponytail: collegamento su una cella eliminata resta dov'era
+                    if ((string?)lk.Attribute("location") is { } loc) lk.SetAttributeValue("location", AdjRef(loc, sh.Name));
+                }
+                sh.CfVersion++; sh.LayoutDirty = true;
+            }
         }
         void Apply(bool redo)
         {
@@ -77,6 +106,7 @@ public sealed partial class Workbook
                     mg.Add(vertical ? new MergeRange(m.R1 + count, m.C1, m.R2 + count, m.C2) : new MergeRange(m.R1, m.C1 + count, m.R2, m.C2 + count));
                 }
                 s.Merges.Clear(); s.Merges.AddRange(mg);
+                AdjustSections();
                 foreach (var sh in Sheets) if (sh.PrintArea != null) sh.PrintArea = FormulaText.AdjustLines(sh.PrintArea, "", s.Name, vertical, at, count, p1, p2);
                 foreach (var k in Names.Keys.ToList()) Names[k] = FormulaText.AdjustLines(Names[k], "", s.Name, vertical, at, count, p1, p2);
                 foreach (var k in LocalNames.Keys.ToList()) LocalNames[k] = FormulaText.AdjustLines(LocalNames[k], "", s.Name, vertical, at, count, p1, p2);
@@ -85,6 +115,7 @@ public sealed partial class Workbook
             {
                 Replace(s.Cells, oldCells); Replace(s.Rich, oldRich); Replace(s.Comments, oldCmts); foreach (var cm in oldCmts.Values) cm.Orig = null;
                 s.Merges.Clear(); s.Merges.AddRange(oldMerges);
+                foreach (var (x, cf, dv, lk) in oldSecs) { SetList(x.CondFmt, CloneList(cf)); SetList(x.DataVal, CloneList(dv)); SetList(x.Links, CloneList(lk)); x.CfVersion++; x.LayoutDirty = true; }
                 Replace(Names, oldNames); Replace(LocalNames, oldLocal);
                 for (int i = 0; i < oldPrint.Length && i < Sheets.Count; i++) Sheets[i].PrintArea = oldPrint[i];
             }

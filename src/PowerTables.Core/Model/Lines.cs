@@ -22,6 +22,10 @@ public sealed partial class Workbook
 
     void Lines(Sheet s, bool rows, int at, int count, string name)
     {
+        // formule matriciali/dinamiche (XML originale con l'intervallo ref=): spostarle lo renderebbe incoerente → si rifiuta prima di toccare qualcosa
+        foreach (var kv in s.Cells)
+            if (kv.Value.F is { Opaque: true } && (rows ? Addr.Row(kv.Key) : Addr.Col(kv.Key)) >= at && (count > 0 || (rows ? Addr.Row(kv.Key) : Addr.Col(kv.Key)) >= at - count))
+                throw new InvalidOperationException("Impossibile: l'operazione sposterebbe una formula matriciale o dinamica (" + Addr.A1(Addr.Row(kv.Key), Addr.Col(kv.Key)) + ").");
         // istantanea per l'annullamento
         var oldCells = new Dictionary<long, Cell>(s.Cells);
         var oldRows = new Dictionary<int, RowInfo>(s.Rows);
