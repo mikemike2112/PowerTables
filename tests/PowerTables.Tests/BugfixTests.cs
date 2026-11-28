@@ -232,4 +232,83 @@ public class BugfixTests
         Assert.Equal("due", t3.Comments[Addr.Key(3, 1)].Text); Assert.Single(t3.Comments);
         using var d = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(p, false); Assert.Empty(new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(d));
     }
+
+    static string ChartXmlNoRefs(string path)
+    {
+        using var z = ZipFile.OpenRead(path);
+        var e = z.Entries.Single(x => x.FullName.Contains("charts/chart") && x.FullName.EndsWith(".xml"));
+        var d = System.Xml.Linq.XDocument.Load(e.Open());
+        foreach (var f in d.Descendants().Where(x => x.Name.LocalName == "f")) f.Value = "X";
+        return d.ToString(System.Xml.Linq.SaveOptions.DisableFormatting);
+    }
+
+    [Fact]
+    public void ChartFormattingSurvivesLineInsertionInPlace()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0]; string n = s.Name;
+        wb.Do("x", () => { for (int r = 1; r <= 5; r++) { wb.SetValue(s, r, 1, "k" + r); wb.SetValue(s, r, 2, r * 1.0); } });
+        wb.AddObject(s, new SheetObject { Kind = ObjKind.Chart, R1 = 8, C1 = 1, R2 = 20, C2 = 8, Chart = new ChartSpec("col", "Titolo", [new ChartSeries("S", $"{n}!$B$1:$B$5", $"{n}!$A$1:$A$5")]) });
+        string p = Tmp("chart.xlsx"), q = Tmp("chart2.xlsx"); XlsxWriter.Save(wb, p);
+        // "Excel" ritocca il grafico: colore, estensione sconosciuta
+        File.Copy(p, q, true);
+        using (var z = ZipFile.Open(q, ZipArchiveMode.Update))
+        {
+            var e = z.Entries.Single(x => x.FullName.Contains("charts/chart")); string xml; using (var r = new StreamReader(e.Open())) xml = r.ReadToEnd();
+            xml = xml.Replace("4472C4", "123456").Replace("</c:chartSpace>", "<c:extLst><c:ext uri=\"{X}\" xmlns:c16r2=\"urn:x\"><c16r2:foo bar=\"1\"/></c:ext></c:extLst></c:chartSpace>");
+            string name = e.FullName; e.Delete(); using var w = new StreamWriter(z.CreateEntry(name).Open(), new UTF8Encoding(false)); w.Write(xml);
+        }
+        string before = ChartXmlNoRefs(q);
+        var w2 = XlsxReader.Open(q); var s2 = w2.Sheets[0];
+        w2.InsertLines(s2, true, 2, 3);
+        XlsxWriter.Save(w2, q);
+        Assert.Equal(before, ChartXmlNoRefs(q));                 // identico, salvo i riferimenti
+        string after; using (var z = ZipFile.OpenRead(q)) after = new StreamReader(z.Entries.Single(x => x.FullName.Contains("charts/chart")).Open()).ReadToEnd();
+        Assert.Contains("$B$1:$B$8", after.Replace("Foglio1!", "")); Assert.Contains("123456", after); Assert.Contains("c16r2:foo", after);
+        var o = XlsxReader.Open(q).Sheets[0].Objects.Single(); Assert.Equal((11, 23), (o.R1, o.R2)); Assert.Equal($"{n}!$B$1:$B$8", o.Chart!.Series[0].Values);
+        w2.Undo(); XlsxWriter.Save(w2, q);                        // annulla dopo il salvataggio: i riferimenti tornano com'erano
+        using (var z = ZipFile.OpenRead(q)) after = new StreamReader(z.Entries.Single(x => x.FullName.Contains("charts/chart")).Open()).ReadToEnd();
+        Assert.Contains("$B$1:$B$5", after);
+    }
+
+    [Fact]
+    public void RenameSheetUpdatesChartReferences()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        wb.Do("x", () => { wb.SetValue(s, 1, 2, 1.0); wb.SetValue(s, 2, 2, 2.0); });
+        wb.AddObject(s, new SheetObject { Kind = ObjKind.Chart, R1 = 8, C1 = 1, R2 = 20, C2 = 8, Chart = new ChartSpec("col", null, [new ChartSeries("S", $"{s.Name}!$B$1:$B$2", null)]) });
+        wb.RenameSheet(s, "Vendite 2024");
+        Assert.Equal("'Vendite 2024'!$B$1:$B$2", s.Objects.Single().Chart!.Series[0].Values);
+        wb.Undo(); Assert.Equal($"{s.Name}!$B$1:$B$2", s.Objects.Single().Chart!.Series[0].Values);
+    }
+
+    [Fact]
+    public void ForeignChartReferencesFollowRowsAndNothingElseChanges()
+    {
+        string src = TestUtil.Corpus("office-made", "chart-column.xlsx"), p = Tmp("foreign.xlsx");
+        var wb = XlsxReader.Open(src);
+        wb.InsertLines(wb.Sheets[0], true, 1, 2);
+        XlsxWriter.Save(wb, p);
+        Assert.Equal(ChartXmlNoRefs(src), ChartXmlNoRefs(p));
+        using var z = ZipFile.OpenRead(p);
+        string xml = new StreamReader(z.Entries.Single(x => x.FullName.Contains("charts/chart")).Open()).ReadToEnd();
+        Assert.Contains("<c:f>Foglio1!$A$4:$A$7</c:f>", xml); Assert.Contains("<c:f>Foglio1!$B$4:$B$7</c:f>", xml);
+    }
+
+    [Fact]
+    public void InternalHyperlinkLocationsFollowRowsAndCuts()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0]; var t = wb.AddSheet("Altro"); string n = s.Name;
+        System.Xml.Linq.XNamespace m = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        t.Links.Add(new System.Xml.Linq.XElement(m + "hyperlink", new System.Xml.Linq.XAttribute("ref", "A1"), new System.Xml.Linq.XAttribute("location", $"{n}!B5")));
+        s.Links.Add(new System.Xml.Linq.XElement(m + "hyperlink", new System.Xml.Linq.XAttribute("ref", "D1"), new System.Xml.Linq.XAttribute("location", "B5")));
+        wb.InsertLines(s, true, 2, 3);
+        Assert.Equal($"{n}!B8", (string?)t.Links[0].Attribute("location")); Assert.Equal("B8", (string?)s.Links[0].Attribute("location"));
+        wb.Undo();
+        Assert.Equal($"{n}!B5", (string?)t.Links[0].Attribute("location")); Assert.Equal("B5", (string?)s.Links[0].Attribute("location"));
+        wb.SetValue(s, 5, 2, "x");
+        wb.Paste(wb.Copy(s, 5, 2, 5, 2, true), s, 20, 4);   // B5 → D20
+        Assert.Equal($"{n}!D20", (string?)t.Links[0].Attribute("location")); Assert.Equal("D20", (string?)s.Links[0].Attribute("location"));
+        wb.Undo();
+        Assert.Equal($"{n}!B5", (string?)t.Links[0].Attribute("location"));
+    }
 }

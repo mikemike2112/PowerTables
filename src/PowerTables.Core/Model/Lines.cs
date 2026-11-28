@@ -33,7 +33,7 @@ public sealed partial class Workbook
         var oldFilterCopy = oldFilter == null ? null : new AutoFilterState { R1 = oldFilter.R1, C1 = oldFilter.C1, R2 = oldFilter.R2, C2 = oldFilter.C2, Allowed = new(oldFilter.Allowed), Dirty = true };
         int oldMaxR = s.MaxRow, oldMaxC = s.MaxCol;
         var oldCf = CloneList(s.CondFmt); var oldDv = CloneList(s.DataVal); var oldLk = CloneList(s.Links); var oldTb = s.Tables.Select(t => t.Clone()).ToList();
-        var oldOthers = Sheets.Where(x => !ReferenceEquals(x, s)).Select(x => (x, CloneList(x.CondFmt), CloneList(x.DataVal))).ToList();
+        var oldOthers = Sheets.Where(x => !ReferenceEquals(x, s)).Select(x => (x, CloneList(x.CondFmt), CloneList(x.DataVal), CloneList(x.Links))).ToList();
 
         int Map(int v) { var m = FormulaText.MapSpan(v, v, at, count); return m == null ? 0 : m.Value.Lo; }
         long MapKey(long k, out bool gone)
@@ -131,6 +131,7 @@ public sealed partial class Workbook
                 foreach (var sh in Sheets.Where(x => !ReferenceEquals(x, s)))   // convalide/formattazioni di altri fogli che puntano a questo (es. elenco da un altro foglio)
                 {
                     foreach (var fe in sh.CondFmt.Concat(sh.DataVal).SelectMany(e => e.Descendants()).Where(x => x.Name.LocalName is "formula" or "formula1" or "formula2")) fe.Value = FormulaText.AdjustLines(fe.Value, sh.Name, s.Name, rows, at, count);
+                    foreach (var lk in sh.Links) if ((string?)lk.Attribute("location") is { } loc) lk.SetAttributeValue("location", FormulaText.AdjustLines(loc, sh.Name, s.Name, rows, at, count));   // collegamenti interni
                     sh.CfVersion++; sh.LayoutDirty = true;
                 }
                 Touch();
@@ -141,7 +142,7 @@ public sealed partial class Workbook
                 s.Merges.Clear(); s.Merges.AddRange(oldMerges);
                 s.Filter = oldFilterCopy == null ? null : new AutoFilterState { R1 = oldFilterCopy.R1, C1 = oldFilterCopy.C1, R2 = oldFilterCopy.R2, C2 = oldFilterCopy.C2, Allowed = new(oldFilterCopy.Allowed), Dirty = true };
                 s.MaxRow = oldMaxR; s.MaxCol = oldMaxC;
-                SetList(s.CondFmt, oldCf); SetList(s.DataVal, oldDv); SetList(s.Links, oldLk); s.CfVersion++; foreach (var (x, cf, dv) in oldOthers) { SetList(x.CondFmt, cf); SetList(x.DataVal, dv); x.CfVersion++; x.LayoutDirty = true; } s.Tables.Clear(); s.Tables.AddRange(oldTb.Select(t => t.Clone()));
+                SetList(s.CondFmt, oldCf); SetList(s.DataVal, oldDv); SetList(s.Links, oldLk); s.CfVersion++; foreach (var (x, cf, dv, lk) in oldOthers) { SetList(x.CondFmt, cf); SetList(x.DataVal, dv); SetList(x.Links, lk); x.CfVersion++; x.LayoutDirty = true; } s.Tables.Clear(); s.Tables.AddRange(oldTb.Select(t => t.Clone()));
                 Touch();
             }
             // righe da riscrivere nel file + ricalcolo di tutte le formule

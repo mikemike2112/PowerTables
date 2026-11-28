@@ -87,7 +87,14 @@ static class XlsxObjects
         {
             string? n = (string?)an.Descendants(Xdr + "cNvPr").FirstOrDefault()?.Attribute("name");
             if (n == null || !n.StartsWith(SheetObject.Prefix)) continue;
-            if (names.Contains(n)) { present.Add(n); continue; }
+            if (names.Contains(n))
+            {
+                present.Add(n);
+                var obj = sh.Objects.First(x => x.Name == n);
+                if (obj.Dirty && an.Name == Xdr + "twoCellAnchor") { UpdateInPlace(obj, an, dp!); changed = true; }
+                obj.Dirty = false; obj.RefMap = null;
+                continue;
+            }
             foreach (var rr in an.Descendants().Attributes().Where(a => a.Name == R + "embed" || a.Name == R + "id").Select(a => a.Value).ToList())
                 try { dp!.DeletePart(rr); } catch (ArgumentOutOfRangeException) { }
             an.Remove(); changed = true;
@@ -103,6 +110,66 @@ static class XlsxObjects
         if (dp == null) return;
         if (changed || dEl == null) { using var os = dp.GetStream(FileMode.Create); doc.Save(os); }
         if (dEl == null) { dEl = new XElement(ns + "drawing", new XAttribute(R + "id", wsp.GetIdOfPart(dp))); XlsxWriter.InsertOrdered(root, ns, dEl); }
+    }
+
+    /// <summary>Grafici non creati da PowerTables: dopo inserimenti/eliminazioni di righe/colonne i riferimenti `c:f` seguono le celle (`#REF!` se eliminate); il resto del grafico resta identico.
+    /// ponytail: usa i nomi foglio al momento dell'operazione; con rinomina successiva senza salvataggio in mezzo i riferimenti restano → registrare i nomi originali.</summary>
+    internal static void AdjustForeignCharts(Workbook wb, WorkbookPart wbp)
+    {
+        var ops = wb.Sheets.SelectMany(x => x.LineOps).ToList();
+        if (ops.Count == 0) return;
+        foreach (var sh in wb.Sheets)
+        {
+            if (sh.PartId == null) continue;
+            DrawingsPart? dp;
+            try { dp = (wbp.GetPartById(sh.PartId) as WorksheetPart)?.DrawingsPart; } catch (ArgumentOutOfRangeException) { continue; }
+            if (dp == null) continue;
+            XDocument dd; try { using var s = dp.GetStream(FileMode.Open, FileAccess.Read); dd = XDocument.Load(s); } catch (System.Xml.XmlException) { continue; }
+            foreach (var an in dd.Root!.Elements())
+            {
+                string? name = (string?)an.Descendants(Xdr + "cNvPr").FirstOrDefault()?.Attribute("name");
+                if (name != null && name.StartsWith(SheetObject.Prefix)) continue;
+                var rid = (string?)an.Descendants(C + "chart").FirstOrDefault()?.Attribute(R + "id");
+                if (rid == null) continue;
+                ChartPart? cp = null; try { cp = dp.GetPartById(rid) as ChartPart; } catch (ArgumentOutOfRangeException) { }
+                if (cp == null) continue;
+                XDocument cd; try { using var s = cp.GetStream(FileMode.Open, FileAccess.Read); cd = XDocument.Load(s); } catch (System.Xml.XmlException) { continue; }
+                bool ch = false;
+                foreach (var f in cd.Descendants(C + "f"))
+                {
+                    string t = f.Value;
+                    foreach (var op in ops) t = Formulas.FormulaText.AdjustLines(t, sh.Name, op.Sheet, op.Rows, op.At, op.Count);
+                    if (t != f.Value) { f.Value = t; ch = true; }
+                }
+                if (ch) { using var os = cp.GetStream(FileMode.Create); cd.Save(os); }
+            }
+        }
+    }
+
+    static string NormRef(string s) => s.Replace("$", "").Replace("'", "").Trim().ToUpperInvariant();
+
+    /// <summary>Oggetto già nel file con ancoraggio o riferimenti cambiati: aggiorna solo celle di ancoraggio, descrizione e testo dei `c:f`; il resto del disegno e del grafico non si tocca.</summary>
+    static void UpdateInPlace(SheetObject o, XElement an, DrawingsPart dp)
+    {
+        void Pos(string tag, int row0, int col0)
+        {
+            if (an.Element(Xdr + tag) is not { } e) return;
+            if (e.Element(Xdr + "row") is { } r) r.Value = row0.ToString(CultureInfo.InvariantCulture);
+            if (e.Element(Xdr + "col") is { } c) c.Value = col0.ToString(CultureInfo.InvariantCulture);
+        }
+        Pos("from", o.R1 - 1, o.C1 - 1); Pos("to", o.R2, o.C2);
+        if (an.Descendants(Xdr + "cNvPr").FirstOrDefault() is { } nv && nv.Attribute("descr") != null) nv.SetAttributeValue("descr", o.Descr);
+        if (o.Kind != ObjKind.Chart || o.RefMap is not { Count: > 0 } map) return;
+        var rid = (string?)an.Descendants(C + "chart").FirstOrDefault()?.Attribute(R + "id");
+        if (rid == null) return;
+        ChartPart? cp = null; try { cp = dp.GetPartById(rid) as ChartPart; } catch (ArgumentOutOfRangeException) { }
+        if (cp == null) return;
+        XDocument doc; try { using var s = cp.GetStream(FileMode.Open, FileAccess.Read); doc = XDocument.Load(s); } catch (System.Xml.XmlException) { return; }
+        var norm = map.ToDictionary(k => NormRef(k.Key), k => k.Value, StringComparer.Ordinal);
+        bool ch = false;
+        foreach (var f in doc.Descendants(C + "f"))
+            if (norm.TryGetValue(NormRef(f.Value), out var nf) && f.Value != nf) { f.Value = nf; ch = true; }
+        if (ch) { using var os = cp.GetStream(FileMode.Create); doc.Save(os); }
     }
 
     static XElement Xfrm() => new(A + "xfrm", new XElement(A + "off", new XAttribute("x", 0), new XAttribute("y", 0)), new XElement(A + "ext", new XAttribute("cx", 0), new XAttribute("cy", 0)));

@@ -20,6 +20,8 @@ public sealed class SheetObject
     public string? Text; public string Geom = "rect";
     public ChartSpec? Chart;
     internal bool Written;                        // già nel file
+    internal bool Dirty;                          // ancoraggio/riferimenti cambiati dopo l'ultimo salvataggio (l'oggetto è già nel file)
+    internal Dictionary<string, string>? RefMap;  // riferimenti del grafico da riscrivere nel file: testo nel file → testo attuale
     public const string Prefix = "PT-";
     public string Descr => Kind == ObjKind.Chart ? "PTCHART:" + JsonSerializer.Serialize(Chart) : Kind is ObjKind.Shape or ObjKind.TextBox ? "PTTEXT:" + JsonSerializer.Serialize(new TextInfo(Text, Geom)) : "Immagine";
     public sealed record TextInfo(string? Text, string Geom);

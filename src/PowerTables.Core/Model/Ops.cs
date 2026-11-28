@@ -433,7 +433,7 @@ public sealed partial class Workbook
             NamesDirty = true; InvalidateGraph(); _formulasChanged = true; FormulasChangedSinceOpen = true;
             foreach (var sh in Sheets) foreach (var kv in sh.Cells) if (kv.Value.F != null) _changed.Add((sh, kv.Key));
         }
-        Do("Rinomina foglio", () => { Apply(true); AddUndo(() => Apply(false), () => Apply(true)); });
+        Do("Rinomina foglio", () => { Apply(true); AddUndo(() => Apply(false), () => Apply(true)); RemapObjects((_, o) => MapChart(o.Chart, t => FormulaText.RenameSheet(t, old, newName)) is { } c ? CloneObject(o, c) : null); });
     }
 
     /// <summary>Applica una modifica di stile a un intervallo.</summary>

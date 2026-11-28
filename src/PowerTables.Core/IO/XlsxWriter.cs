@@ -132,6 +132,7 @@ public static partial class XlsxWriter
             using (var s = wsp.GetStream(FileMode.Create)) s.Write(bytes);
             sh.DirtyRows.Clear(); sh.LayoutDirty = false;
         }
+        XlsxObjects.AdjustForeignCharts(wb, wbp);
         foreach (var sh in wb.Sheets) { sh.LineOps.Clear(); sh.FileIndex = sh.Index; }
         if (wb.Styles.Dirty)
         {

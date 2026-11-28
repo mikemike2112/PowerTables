@@ -36,5 +36,9 @@ public sealed partial class Workbook
             string sq = FormulaText.AdjustSqref((string?)h.Attribute("ref") ?? "", rows, at, count);
             if (sq.Length == 0) s.Links.Remove(h); else h.SetAttributeValue("ref", sq);
         }
+        foreach (var h in s.Links)   // posizione di destinazione di un collegamento interno
+        {
+            if ((string?)h.Attribute("location") is { } loc) h.SetAttributeValue("location", Adj(loc));
+        }
     }
 }

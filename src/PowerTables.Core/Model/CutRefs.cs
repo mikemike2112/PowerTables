@@ -4,25 +4,44 @@ namespace PowerTables.Core;
 
 public sealed partial class Workbook
 {
-    /// <summary>Sostituisce oggetti di disegno con copie modificate (nuovo nome: il salvataggio riscrive ancoraggio e grafico). Da chiamare in una transazione; annullabile.</summary>
+    /// <summary>Aggiorna oggetti di disegno sul posto (annullabile). Da chiamare in una transazione. Il salvataggio riscrive in place solo ancoraggio e riferimenti `c:f` del grafico:
+    /// stili, colori, titoli, assi, legenda ed estensioni scritti da altri programmi restano intatti.</summary>
     void RemapObjects(Func<Sheet, SheetObject, SheetObject?> map)
     {
-        var l = new List<(Sheet S, SheetObject Old, SheetObject New)>();
+        var l = new List<(Sheet S, SheetObject O, SheetObject New)>();
         foreach (var sh in Sheets)
             foreach (var o in sh.Objects.ToList())
                 if (map(sh, o) is { } n) l.Add((sh, o, n));
         if (l.Count == 0) return;
+        var olds = l.Select(x => (x.O.Chart, x.O.R1, x.O.C1, x.O.R2, x.O.C2, Map: x.O.RefMap == null ? null : new Dictionary<string, string>(x.O.RefMap))).ToList();
+        void Set(SheetObject o, ChartSpec? chart, int r1, int c1, int r2, int c2)
+        {
+            if (o.Chart != null && chart != null) for (int i = 0; i < o.Chart.Series.Count && i < chart.Series.Count; i++)
+            {
+                NoteRef(o, o.Chart.Series[i].Values, chart.Series[i].Values); NoteRef(o, o.Chart.Series[i].Categories, chart.Series[i].Categories);
+            }
+            (o.Chart, o.R1, o.C1, o.R2, o.C2) = (chart, r1, c1, r2, c2); o.Dirty = true;
+        }
         void Apply(bool redo)
         {
-            foreach (var (sh, o, n) in l)
+            for (int i = 0; i < l.Count; i++)
             {
-                int i = sh.Objects.IndexOf(redo ? o : n);
-                if (i >= 0) sh.Objects[i] = redo ? n : o;
+                var (sh, o, n) = l[i];
+                if (redo) Set(o, n.Chart, n.R1, n.C1, n.R2, n.C2); else { var ol = olds[i]; Set(o, ol.Chart, ol.R1, ol.C1, ol.R2, ol.C2); }
                 sh.LayoutDirty = true;
             }
         }
         Apply(true);
         AddUndo(() => Apply(false), () => Apply(true));
+    }
+
+    /// <summary>Registra la sostituzione di un riferimento (testo come nel file): chi scrive la applica ai `c:f` del grafico.</summary>
+    static void NoteRef(SheetObject o, string? from, string? to)
+    {
+        if (from == null || to == null || from == to) return;
+        o.RefMap ??= [];
+        foreach (var k in o.RefMap.Where(kv => kv.Value == from).Select(kv => kv.Key).ToList()) { if (k == to) o.RefMap.Remove(k); else o.RefMap[k] = to; }
+        if (!o.RefMap.ContainsKey(from) && !o.RefMap.ContainsValue(to)) o.RefMap[from] = to;
     }
 
     static SheetObject CloneObject(SheetObject o, ChartSpec? chart = null) => new()
@@ -87,6 +106,7 @@ public sealed partial class Workbook
                     if (!moved && attr == "sqref")
                         foreach (var f in e.Descendants().Where(x => x.Name.LocalName is "formula" or "formula1" or "formula2")) f.Value = Mv(f.Value, sh.Name);
                 }
+        foreach (var sh in Sheets) foreach (var lk in sh.Links) if ((string?)lk.Attribute("location") is { } loc && Mv(loc, sh.Name) is var nl && nl != loc) lk.SetAttributeValue("location", nl);   // collegamenti interni
         var after = Snap();
         bool changed = false;
         for (int i = 0; i < before.Length; i++)
@@ -100,6 +120,7 @@ public sealed partial class Workbook
             foreach (var sh in Sheets) { sh.CfVersion++; sh.LayoutDirty = true; }
             AddUndo(() => Put(before), () => Put(after));
         }
+
 
         // grafici
         RemapObjects((sh, o) => MapChart(o.Chart, t => Mv(t, "")) is { } c ? CloneObject(o, c) : null);
