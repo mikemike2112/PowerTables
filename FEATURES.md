@@ -23,7 +23,7 @@ Non è stato possibile pilotare la UI con mouse/tastiera in modo automatico (nie
 - [x] P1 Inserisci/elimina righe e colonne (Home > Celle; aggiorna formule di tutti i fogli, unioni, larghezze, filtro; riferimenti eliminati → `#REF!`; annullabile; `LinesFindTests`)
 - [x] P1 Trova e sostituisci (Ctrl+F, Ctrl+H, Home > Trova e seleziona; maiuscole, cella intera, formule incluse, sostituisci tutto in un solo Annulla; `LinesFindTests`)
 - [x] P1 Inserisci/Elimina celle singole (sposta in basso/in alto/a destra/a sinistra, Home > Inserisci/Elimina; annullabile): seguono formule di tutti i fogli, nomi, aree di stampa, grafici, commenti, unioni; rifiutato su tabelle, filtri, unioni attraversate dal bordo, formule matriciali; formattazioni condizionali, convalide e collegamenti non si spostano; gli intervalli che attraversano il bordo non si estendono (`BugfixTests`)
-- [ ] P1 Incolla speciale (solo valori nel Core, senza UI)
+- [x] P1 Incolla speciale (Incolla > Incolla speciale...: tutto/formule/valori/formati, somma/sottrai/moltiplica/dividi, trasponi; dagli appunti interni; con Trasponi o un'operazione le formule diventano valori) (`BugfixTests`)
 - [ ] P2 Orientamento testo, riduci per adattare
 
 ## Formule
@@ -91,3 +91,4 @@ Non è stato possibile pilotare la UI con mouse/tastiera in modo automatico (nie
 - [x] Quinto giro (2): Rinomina foglio aggiorna anche convalide/formattazioni condizionali e collegamenti interni che nominano il foglio. Nuove funzioni (verificate su valori noti di Excel, non confrontate con Excel vero): SUMSQ, COMBIN, PERMUT, SQRTPI, QUARTILE(.INC), SLOPE, INTERCEPT, RSQ, FORECAST(.LINEAR), COVAR/COVARIANCE.P/.S, GEOMEAN, HARMEAN, AVEDEV, DEVSQ, SLN, EFFECT, NOMINAL, DAYS360, IRR, RATE (con nomi italiani).
 - [x] Quinto giro (3): file con date 1904 (nati su Mac) mostravano e producevano date sfasate di 4 anni: ora visualizzazione, date digitate e funzioni data seguono il sistema del file. Rinomina foglio riscrive anche le formule matriciali/dinamiche.
 - [x] Quinto giro (4): riferimenti strutturati di tabella (`Vendite[Q1]`, `[@Q1]`, `Vendite[[#This Row],[Q1]]`, `[#All]`, `[#Headers]`, `[#Data]`, `[#Totals]`, `[[A]:[B]]`) calcolati e seguiti nelle dipendenze, anche digitati con i nomi italiani (`#Questa riga`, `;`); prima restavano al valore in cache e copia/incolla non spostava i riferimenti A1 nella stessa formula. Rinominare una tabella o una colonna NON riscrive le formule che la citano.
+- [x] Quinto giro (5): la cella attiva resta l'ancora quando si seleziona trascinando o con Maiusc (prima diventava l'angolo mobile: Backspace/digitazione/Ordina agivano sulla cella sbagliata); Invio/Tab dentro una selezione ora non ne alterano più l'area.

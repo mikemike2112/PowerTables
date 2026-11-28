@@ -43,6 +43,21 @@ public partial class MainWindow
         return cb;
     }
 
+    /// <summary>Incolla speciale: cosa incollare, operazione e trasposizione (dagli appunti interni, come Incolla valori/formati).</summary>
+    void PasteSpecialDialog()
+    {
+        if (_clip == null) { ThemedDialog.Notify(this, "Copiare prima delle celle in PowerTables.", DialogIcon.Info); return; }
+        var d = Form("Incolla speciale", "Scegliere cosa incollare.");
+        var what = FormCombo(d, "Incolla", ["Tutto", "Formule", "Valori", "Formati"], 0, "PsWhat");
+        var op = FormCombo(d, "Operazione", ["Nessuna", "Somma", "Sottrai", "Moltiplica", "Dividi"], 0, "PsOp");
+        var tr = FormCheck(d, "Trasponi", false, "PsTranspose");
+        d.AddButton("Annulla", "Cancel", cancel: true);
+        d.AddButton("OK", "Ok", primary: true);
+        if (d.ShowAndGet() != "Ok") return;
+        var (r2, c2) = Wb.PasteSpecial(_clip, Cur, G.ActiveRow, G.ActiveCol, (PasteWhat)what.SelectedIndex, (PasteOp)op.SelectedIndex, tr.IsChecked == true);
+        G.SelectRange(G.ActiveRow, G.ActiveCol, r2, c2);
+    }
+
     ThemedDialog Form(string title, string msg = "") => new(this, title, msg, DialogIcon.Info);
 
     /// <summary>Selezione ridotta all'area usata del foglio (le selezioni di intere righe/colonne diventano finite).</summary>

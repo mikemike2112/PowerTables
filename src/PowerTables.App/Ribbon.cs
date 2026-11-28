@@ -165,7 +165,7 @@ public partial class MainWindow
     FrameworkElement BuildHome()
     {
         var fontLabel = default(TextBlock); var sizeLabel = default(TextBlock);
-        var paste = LargeMenu("Incolla", "paste", b => DropMenu(b, ("Incolla", () => DoPaste()), ("Incolla valori", () => DoPaste(1)), ("Incolla formati", () => DoPaste(2))), "Incolla (Ctrl+V)");
+        var paste = LargeMenu("Incolla", "paste", b => DropMenu(b, ("Incolla", () => DoPaste()), ("Incolla valori", () => DoPaste(1)), ("Incolla formati", () => DoPaste(2)), ("Incolla speciale...", PasteSpecialDialog)), "Incolla (Ctrl+V)");
         var clip = Group("Appunti", paste, Col(Small("Taglia", "cut", () => DoCopy(true), tip: "Taglia (Ctrl+X)"), Small("Copia", "copy", () => DoCopy(false), tip: "Copia (Ctrl+C)"), Small("Copia formato", "fill", CopyFormat)));
         _fontBox = Combo("Calibri", 118, b => DropMenu(b, new[] { "Calibri", "Arial", "Segoe UI", "Times New Roman", "Courier New", "Verdana", "Georgia", "Consolas" }.Select(n => (n, (Action)(() => Fmt(x => x with { Font = x.Font with { Name = n } })))).ToArray()), "Tipo di carattere", out fontLabel);
         _fontLabel = fontLabel;

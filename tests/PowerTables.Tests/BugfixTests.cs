@@ -437,4 +437,21 @@ public class BugfixTests
         }
         finally { File.Delete(f); }
     }
+
+    [Fact]
+    public void PasteSpecialValuesOperationsAndTranspose()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        wb.Do("x", () => { wb.SetValue(s, 1, 1, 2.0); wb.SetValue(s, 1, 2, 3.0); wb.SetFormula(s, 1, 3, "A1*10"); wb.SetValue(s, 5, 1, 100.0); wb.SetValue(s, 5, 2, "t"); });
+        var clip = wb.Copy(s, 1, 1, 1, 3);
+        wb.PasteSpecial(clip, s, 3, 1, PasteWhat.Values, PasteOp.None, false);       // C1 era formula: arriva il valore
+        Assert.Equal(20.0, s.GetValue(3, 3)); Assert.Null(s.Get(3, 3).F);
+        wb.PasteSpecial(clip, s, 5, 1, PasteWhat.All, PasteOp.Add, false);           // 100+2, testo invariato, C5 vuoto+20
+        Assert.Equal(102.0, s.GetValue(5, 1)); Assert.Equal("t", s.GetValue(5, 2)); Assert.Equal(20.0, s.GetValue(5, 3));
+        wb.PasteSpecial(clip, s, 7, 1, PasteWhat.All, PasteOp.None, true);           // 1x3 -> 3x1
+        Assert.Equal(2.0, s.GetValue(7, 1)); Assert.Equal(3.0, s.GetValue(8, 1)); Assert.Equal(20.0, s.GetValue(9, 1));
+        wb.PasteSpecial(clip, s, 3, 1, PasteWhat.Formulas, PasteOp.Divide, false);   // 2/2, 3/3, 20/20
+        Assert.Equal(1.0, s.GetValue(3, 1)); Assert.Equal(1.0, s.GetValue(3, 3));
+        wb.Undo(); Assert.Equal(2.0, s.GetValue(3, 1));
+    }
 }
