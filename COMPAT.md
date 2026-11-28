@@ -76,8 +76,10 @@ Vedere `FEATURES.md` per le voci non spuntate.
 
 ## Inserimento/eliminazione righe e colonne
 - Aggiornati: celle, formule di tutti i fogli (incluse quelle su altri fogli), unioni, altezze/larghezze, filtro automatico, testo ricco, nomi definiti (anche `_xlnm.*`), `sqref` e formule di formattazione condizionale e convalida dati, collegamenti. Righe/colonne eliminate: le regole interamente dentro scompaiono, le altre si accorciano. Verificato sul Core con il validatore Open XML (`LinesFindTests`), non confrontato con Excel vero.
-- **Non aggiornati** (restano ai vecchi indirizzi, nessun errore di struttura): grafici, pivot, commenti, formule matriciali/opache, CF/convalida con estensione `x14` (`extLst`), regole di altri fogli che puntano a questo. Chi li usa deve ricontrollarli dopo l'operazione.
+- **Non aggiornati** (restano ai vecchi indirizzi, nessun errore di struttura): pivot, formule matriciali/opache, CF/convalida con estensione `x14` (`extLst`), regole di altri fogli che puntano a questo. Chi li usa deve ricontrollarli dopo l'operazione.
 - Formattazione condizionale, convalida dati e collegamenti sono ora nel modello del foglio (`Sheet.CondFmt/DataVal/Links`) e seguono inserimenti/eliminazioni, anche con Annulla dopo il salvataggio. Le tabelle (`tableParts`) seguono righe/colonne e i nomi delle colonne seguono le intestazioni.
+
+- Aggiornati anche (giro successivo): commenti (seguono le celle), riferimenti delle serie dei grafici (`#RIF!` se l'intervallo sparisce), ancoraggio degli oggetti, convalide e formattazioni di altri fogli che puntano al foglio modificato. Taglia/Incolla (stesso foglio o tra fogli) aggiorna formule, nomi, aree di stampa, regole, collegamenti e grafici che puntano interamente al blocco.
 
 ## Giro «comandi inerti»
 Verificato sul Core con il validatore Open XML (nessun errore nuovo) e con test automatici; **non confrontato con Excel vero**.

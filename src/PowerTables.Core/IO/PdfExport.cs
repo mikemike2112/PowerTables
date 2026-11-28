@@ -9,6 +9,7 @@ namespace PowerTables.Core.IO;
 public static class PdfExport
 {
     const double Pt = 72;   // punti per pollice
+    const int MaxPages = 2000;
 
     static PdfExport() { GlobalFontSettings.FontResolver = new SystemFonts(); }
 
@@ -79,7 +80,9 @@ public static class PdfExport
         var m = wb.GetMargins(s);
         double cw = pw - (m.Left + m.Right) * Pt, ch = ph - (m.Top + m.Bottom) * Pt;
         if (cw < 36 || ch < 36) throw new ArgumentException("I margini lasciano troppo poco spazio nella pagina.");
-        return (Split(range.R1, range.R2, r => s.RowHeight(r), ch), Split(range.C1, range.C2, c => ColPt(s, c), cw), range);
+        var rp = Split(range.R1, range.R2, r => s.RowHeight(r), ch); var cp = Split(range.C1, range.C2, c => ColPt(s, c), cw);
+        if ((long)rp.Count * cp.Count > MaxPages) throw new ArgumentException($"L'area di stampa richiede troppe pagine (oltre {MaxPages}): impostare un'area di stampa più piccola.");
+        return (rp, cp, range);
     }
 
     /// <summary>Scrive il PDF e restituisce il numero di pagine.</summary>
@@ -93,8 +96,7 @@ public static class PdfExport
         var m = wb.GetMargins(s);
         double left = m.Left * Pt, top = m.Top * Pt, cw = pw - (m.Left + m.Right) * Pt, ch = ph - (m.Top + m.Bottom) * Pt;
         if (cw < 36 || ch < 36) throw new ArgumentException("I margini lasciano troppo poco spazio nella pagina.");
-        var rowPages = Split(r1, r2, r => s.RowHeight(r), ch);
-        var colPages = Split(c1, c2, c => ColPt(s, c), cw);
+        var (rowPages, colPages, _) = Pages(wb, s);
         bool grid = wb.PrintGridLines(s);
 
         using var doc = new PdfDocument();

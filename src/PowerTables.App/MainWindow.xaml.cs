@@ -502,6 +502,7 @@ public partial class MainWindow : Window
     void SetBorders(string kind)
     {
         var (r1, c1, r2, c2) = G.Selection;
+        if ((long)(r2 - r1 + 1) * (c2 - c1 + 1) > 500_000) { r2 = Math.Min(r2, Math.Max(Cur.MaxRow, r1)); c2 = Math.Min(c2, Math.Max(Cur.MaxCol, c1)); }   // ponytail: niente stili di riga/colonna; colonna/riga intera = area usata
         var line = new BorderSide("thin", null); var none = new BorderSide(null, null);
         Wb.Do("Bordi", () =>
         {

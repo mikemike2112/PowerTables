@@ -28,6 +28,7 @@ public sealed partial class Workbook
         var oldCols = new Dictionary<int, ColInfo>(s.Cols);
         var oldMerges = new List<MergeRange>(s.Merges);
         var oldRich = new Dictionary<long, (string, string)>(s.Rich);
+        var oldComments = new Dictionary<long, CellComment>(s.Comments);
         var oldFilter = s.Filter;
         var oldFilterCopy = oldFilter == null ? null : new AutoFilterState { R1 = oldFilter.R1, C1 = oldFilter.C1, R2 = oldFilter.R2, C2 = oldFilter.C2, Allowed = new(oldFilter.Allowed), Dirty = true };
         int oldMaxR = s.MaxRow, oldMaxC = s.MaxCol;
@@ -101,6 +102,8 @@ public sealed partial class Workbook
                 foreach (var kv in curRich) { long nk = MapKey(kv.Key, out bool gone); if (!gone) rich[nk] = kv.Value; }
                 Replace(s.Cells, cells);
                 Replace(s.Rich, rich);
+                var cmts = new Dictionary<long, CellComment>(); foreach (var kv in s.Comments.ToList()) { long nk = MapKey(kv.Key, out bool gone); if (!gone) { cmts[nk] = kv.Value; if (nk != kv.Key) kv.Value.Orig = null; } }
+                Replace(s.Comments, cmts); s.CommentsDirty = true;   // i commenti seguono le celle (il salvataggio toglie il vecchio e scrive il nuovo indirizzo)
                 if (rows) { var d = new Dictionary<int, RowInfo>(); foreach (var kv in curRows) { int n = Map(kv.Key); if (n != 0) d[n] = kv.Value; } Replace(s.Rows, d); }
                 else { var d = new Dictionary<int, ColInfo>(); foreach (var kv in curCols) { int n = Map(kv.Key); if (n != 0) d[n] = kv.Value; } Replace(s.Cols, d); }
                 s.Merges.Clear();
@@ -134,7 +137,7 @@ public sealed partial class Workbook
             }
             void Restore()
             {
-                Replace(s.Cells, oldCells); Replace(s.Rich, oldRich); Replace(s.Rows, oldRows); Replace(s.Cols, oldCols);
+                Replace(s.Cells, oldCells); Replace(s.Rich, oldRich);  Replace(s.Comments, oldComments); foreach (var cm in oldComments.Values) cm.Orig = null; s.CommentsDirty = true; Replace(s.Rows, oldRows); Replace(s.Cols, oldCols);
                 s.Merges.Clear(); s.Merges.AddRange(oldMerges);
                 s.Filter = oldFilterCopy == null ? null : new AutoFilterState { R1 = oldFilterCopy.R1, C1 = oldFilterCopy.C1, R2 = oldFilterCopy.R2, C2 = oldFilterCopy.C2, Allowed = new(oldFilterCopy.Allowed), Dirty = true };
                 s.MaxRow = oldMaxR; s.MaxCol = oldMaxC;

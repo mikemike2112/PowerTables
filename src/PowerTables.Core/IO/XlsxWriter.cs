@@ -324,8 +324,10 @@ public static partial class XlsxWriter
         sb.Append('<').Append('/').Append(p).Append("row>");
     }
 
-    static void WriteCell(StringBuilder sb, int row, int col, in Cell c, string p, Sheet sh)
+    static void WriteCell(StringBuilder sb, int row, int col, in Cell cell0, string p, Sheet sh)
     {
+        var c = cell0;
+        if (c.Kind == CellKind.Num && !double.IsFinite(c.Num)) { c.Kind = CellKind.Err; c.Num = (int)CellError.Num; }   // NaN/Infinity non sono valori validi nel file
         sb.Append('<').Append(p).Append("c r=\"").Append(Addr.ColName(col)).Append(row).Append('"');
         if (c.Style != 0) sb.Append(" s=\"").Append(c.Style).Append('"');
         string? t = c.Kind switch { CellKind.Str => c.F != null ? "str" : "inlineStr", CellKind.Bool => "b", CellKind.Err => "e", _ => null };

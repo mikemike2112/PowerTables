@@ -194,4 +194,42 @@ public class BugfixTests
     [InlineData("Rosso", "Rosso")]
     [InlineData("a b", "'a b'")]
     public void SheetNamesLookingLikeRefsAreQuoted(string name, string quoted) => Assert.Equal(quoted, PowerTables.Core.Formulas.Lexer.QuoteSheet(name));
+
+    [Fact]
+    public void PdfWithHugePrintAreaIsRefusedInsteadOfHanging()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        wb.SetValue(s, 1, 1, 1.0);
+        wb.SetPrintArea(s, (1, 1, Addr.MaxRow, 20));
+        Assert.Throws<ArgumentException>(() => PdfExport.Export(wb, s, Tmp("huge.pdf")));
+    }
+
+    [Fact]
+    public void NonFiniteNumbersAreWrittenAsErrors()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        wb.SetValue(s, 1, 1, double.NaN); wb.SetValue(s, 1, 2, double.PositiveInfinity);
+        string p = Tmp("nan.xlsx"); XlsxWriter.Save(wb, p);
+        var s2 = XlsxReader.Open(p).Sheets[0];
+        Assert.Equal(CellError.Num, s2.GetValue(1, 1)); Assert.Equal(CellError.Num, s2.GetValue(1, 2));
+    }
+
+    [Fact]
+    public void CommentsFollowInsertedAndDeletedRows()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        wb.SetValue(s, 1, 1, "a"); wb.SetValue(s, 2, 1, "b"); wb.SetComment(s, 1, 1, "uno"); wb.SetComment(s, 2, 1, "due");
+        string p = Tmp("cm.xlsx"); XlsxWriter.Save(wb, p);
+        var w = XlsxReader.Open(p); var t = w.Sheets[0];
+        w.DeleteLines(t, true, 1, 1);                      // "due" sale in A1, "uno" sparisce
+        Assert.Equal("due", t.Comments[Addr.Key(1, 1)].Text); Assert.Single(t.Comments);
+        XlsxWriter.Save(w, p);
+        var t2 = XlsxReader.Open(p).Sheets[0];
+        Assert.Equal("due", t2.Comments[Addr.Key(1, 1)].Text); Assert.Single(t2.Comments); Assert.Equal("b", t2.GetValue(1, 1));
+        var w3 = XlsxReader.Open(p); w3.InsertLines(w3.Sheets[0], true, 1, 2);
+        XlsxWriter.Save(w3, p);
+        var t3 = XlsxReader.Open(p).Sheets[0];
+        Assert.Equal("due", t3.Comments[Addr.Key(3, 1)].Text); Assert.Single(t3.Comments);
+        using var d = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(p, false); Assert.Empty(new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(d));
+    }
 }
