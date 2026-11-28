@@ -378,4 +378,42 @@ public class BugfixTests
         }
         finally { File.Delete(f); }
     }
+
+    [Fact]
+    public void InsertAndDeleteCellsShiftDataAndReferences()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        wb.Do("x", () => { for (int r = 1; r <= 5; r++) wb.SetValue(s, r, 1, r * 1.0); wb.SetFormula(s, 1, 2, "SUM(A1:A5)"); wb.SetFormula(s, 2, 2, "A4"); wb.SetFormula(s, 3, 2, "SUM(A1:B1)"); });
+        wb.InsertCells(s, 3, 1, 3, 1, true);                       // A3 vuota, il resto scende
+        Assert.Null(s.GetValue(3, 1)); Assert.Equal(3.0, s.GetValue(4, 1)); Assert.Equal(5.0, s.GetValue(6, 1));
+        Assert.Equal("SUM(A1:A6)", wb.EditText(s, 1, 2).TrimStart('=')); Assert.Equal(15.0, s.GetValue(1, 2));
+        Assert.Equal(4.0, s.GetValue(2, 2)); Assert.Equal("A5", wb.EditText(s, 2, 2).TrimStart('='));
+        Assert.Equal("SUM(A1:B1)", wb.EditText(s, 3, 2).TrimStart('='));   // intervallo che attraversa la fascia: invariato
+        wb.Undo(); Assert.Equal(3.0, s.GetValue(3, 1)); Assert.Equal("SUM(A1:A5)", wb.EditText(s, 1, 2).TrimStart('='));
+        wb.Redo(); wb.Undo();
+        wb.DeleteCells(s, 2, 1, 2, 1, true);                       // A2 eliminata, sopra le altre
+        Assert.Equal(3.0, s.GetValue(2, 1)); Assert.Null(s.GetValue(5, 1));
+        Assert.Equal("SUM(A1:A4)", wb.EditText(s, 1, 2).TrimStart('='));
+        wb.Undo();
+        wb.Do("h", () => { wb.SetValue(s, 5, 4, 7.0); wb.SetValue(s, 5, 5, 8.0); wb.SetFormula(s, 6, 4, "SUM(D5:E5)"); wb.SetFormula(s, 7, 4, "E5"); });
+        wb.DeleteCells(s, 5, 4, 5, 4, false);                      // sposta a sinistra: E5 va in D5
+        Assert.Equal(8.0, s.GetValue(5, 4)); Assert.Null(s.GetValue(5, 5));
+        Assert.Equal("D5", wb.EditText(s, 7, 4).TrimStart('=')); Assert.Equal(8.0, s.GetValue(7, 4));
+        wb.Undo(); Assert.Equal(7.0, s.GetValue(5, 4)); Assert.Equal(8.0, s.GetValue(5, 5));
+    }
+
+    [Fact]
+    public void InsertCellsRefusedOnMergesAndTablesLeavesSheetUntouched()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        wb.Do("x", () => { wb.SetValue(s, 1, 1, "a"); wb.SetValue(s, 1, 2, "b"); wb.SetValue(s, 2, 1, 1.0); wb.SetValue(s, 3, 1, 2.0); });
+        wb.CreateTable(s, 1, 1, 3, 2, true);
+        Assert.Throws<InvalidOperationException>(() => wb.InsertCells(s, 2, 1, 2, 1, true));
+        Assert.Equal(1.0, s.GetValue(2, 1));
+        var wb2 = XlsxWriter.CreateNew(); var s2 = wb2.Sheets[0];
+        wb2.Do("x", () => { wb2.SetValue(s2, 1, 1, 1.0); wb2.SetValue(s2, 2, 1, 2.0); });
+        wb2.Merge(s2, 1, 1, 1, 2);
+        Assert.Throws<InvalidOperationException>(() => wb2.InsertCells(s2, 1, 2, 1, 2, true));   // la unione attraversa la fascia
+        Assert.Equal(2.0, s2.GetValue(2, 1));
+    }
 }

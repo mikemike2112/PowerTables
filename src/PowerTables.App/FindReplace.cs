@@ -19,6 +19,15 @@ public partial class MainWindow
         G.RelayoutAll(); G.Focus();
     }
 
+    /// <summary>Inserisci/Elimina celle della selezione, spostando le altre in basso/in alto (vertical) o a destra/sinistra.</summary>
+    void EditCells(bool vertical, bool insert)
+    {
+        var (r1, c1, r2, c2) = G.Selection;
+        try { if (insert) Wb.InsertCells(Cur, r1, c1, r2, c2, vertical); else Wb.DeleteCells(Cur, r1, c1, r2, c2, vertical); }
+        catch (InvalidOperationException ex) { ThemedDialog.Notify(this, ex.Message, DialogIcon.Warning); return; }
+        G.RelayoutAll(); G.Focus();
+    }
+
     void ShowFind(bool replace)
     {
         if (_findDlg != null) { _findDlg.Close(); }

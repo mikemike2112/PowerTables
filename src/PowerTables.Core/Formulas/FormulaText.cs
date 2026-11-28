@@ -151,8 +151,8 @@ public static class FormulaText
     }
 
     /// <summary>Aggiorna i riferimenti a <paramref name="target"/> (foglio <paramref name="ctx"/> = foglio della formula) dopo inserimento/eliminazione di righe o colonne.</summary>
-    public static string AdjustLines(string formula, string ctx, string target, bool rows, int at, int count)
-    {
+    public static string AdjustLines(string formula, string ctx, string target, bool rows, int at, int count, int p1 = 0, int p2 = 0)
+    {   // p2 > 0: solo i riferimenti interamente dentro la fascia perpendicolare [p1,p2] (Inserisci/Elimina celle); gli altri restano
         List<Token> toks;
         try { toks = Lexer.Tokenize(formula); } catch (FormatException) { return formula; }
         return Rebuild(formula, toks, t =>
@@ -162,6 +162,11 @@ public static class FormulaText
             if (!string.Equals(r.Sheet ?? ctx, target, StringComparison.OrdinalIgnoreCase)) return null;
             int a = rows ? r.A.Row : r.A.Col, b = r.IsRange ? (rows ? r.B.Row : r.B.Col) : a;
             if (a == 0) return null; // l'asse non è interessato (es. colonna intera con righe)
+            if (p2 > 0)
+            {
+                int pa = rows ? r.A.Col : r.A.Row, pb = r.IsRange ? (rows ? r.B.Col : r.B.Row) : pa;
+                if (pa == 0 || Math.Min(pa, pb) < p1 || Math.Max(pa, pb) > p2) return null;   // ponytail: intervalli che attraversano il bordo della fascia non si adattano (Excel li estende)
+            }
             var m = MapSpan(Math.Min(a, b), Math.Max(a, b), at, count);
             if (m == null) return "#REF!";
             var (lo, hi) = m.Value;

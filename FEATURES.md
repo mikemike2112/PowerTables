@@ -22,7 +22,8 @@ Non è stato possibile pilotare la UI con mouse/tastiera in modo automatico (nie
 - [x] P1 Incolla ▾ (Incolla, valori, formati), Trova e seleziona ▾ (Trova, Sostituisci, Vai a), Somma automatica (selezione, colonna sopra, riga a sinistra), Riempi giù/Ctrl+D e Ctrl+R con una sola cella, menu contestuale della griglia e delle schede foglio
 - [x] P1 Inserisci/elimina righe e colonne (Home > Celle; aggiorna formule di tutti i fogli, unioni, larghezze, filtro; riferimenti eliminati → `#REF!`; annullabile; `LinesFindTests`)
 - [x] P1 Trova e sostituisci (Ctrl+F, Ctrl+H, Home > Trova e seleziona; maiuscole, cella intera, formule incluse, sostituisci tutto in un solo Annulla; `LinesFindTests`)
-- [ ] P1 Inserisci/elimina celle singole, Incolla speciale (solo valori nel Core, senza UI)
+- [x] P1 Inserisci/Elimina celle singole (sposta in basso/in alto/a destra/a sinistra, Home > Inserisci/Elimina; annullabile): seguono formule di tutti i fogli, nomi, aree di stampa, grafici, commenti, unioni; rifiutato su tabelle, filtri, unioni attraversate dal bordo, formule matriciali; formattazioni condizionali, convalide e collegamenti non si spostano; gli intervalli che attraversano il bordo non si estendono (`BugfixTests`)
+- [ ] P1 Incolla speciale (solo valori nel Core, senza UI)
 - [ ] P2 Orientamento testo, riduci per adattare
 
 ## Formule

@@ -194,8 +194,8 @@ public partial class MainWindow
         var styles = Group("Stili", LargeMenu("Formattazione condizionale", "table", CondFormatMenu), LargeMenu("Formatta come tabella", "table", TableStyleMenu), LargeMenu("Stili cella", "table", CellStyleMenu));
         Button? insB = null, delB = null, fmtB = null;
         fmtB = (Button)Small("Formato", "table", () => DropMenu(fmtB!, ("Formato celle...", FormatCellsDialog), ("Nascondi righe", () => HideSelection(true, true)), ("Scopri righe", () => HideSelection(true, false)), ("Nascondi colonne", () => HideSelection(false, true)), ("Scopri colonne", () => HideSelection(false, false))), true);
-        insB = (Button)Small("Inserisci", "rowplus", () => DropMenu(insB!, ("Inserisci righe", () => EditLines(true, true)), ("Inserisci colonne", () => EditLines(false, true))), true);
-        delB = (Button)Small("Elimina", "delete", () => DropMenu(delB!, ("Elimina righe", () => EditLines(true, false)), ("Elimina colonne", () => EditLines(false, false))), true);
+        insB = (Button)Small("Inserisci", "rowplus", () => DropMenu(insB!, ("Inserisci righe", () => EditLines(true, true)), ("Inserisci colonne", () => EditLines(false, true)), ("Inserisci celle (sposta in basso)", () => EditCells(true, true)), ("Inserisci celle (sposta a destra)", () => EditCells(false, true))), true);
+        delB = (Button)Small("Elimina", "delete", () => DropMenu(delB!, ("Elimina righe", () => EditLines(true, false)), ("Elimina colonne", () => EditLines(false, false)), ("Elimina celle (sposta in alto)", () => EditCells(true, false)), ("Elimina celle (sposta a sinistra)", () => EditCells(false, false))), true);
         AutomationProperties.SetAutomationId(insB, "Cells_Insert"); AutomationProperties.SetAutomationId(delB, "Cells_Delete");   // "Inserisci" è anche il nome di una scheda
         var cells = Group("Celle", Col(insB, delB, fmtB));
         Button? sortB = null;
