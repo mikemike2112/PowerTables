@@ -294,7 +294,7 @@ public partial class MainWindow
     Button? _advB;
     FrameworkElement BuildData() => Tab("Dati",
         Group("Recupera e trasforma dati", Large("Da testo/CSV", "csv", ImportCsv)),
-        Group("Ordina e filtra", Col(Small("Ordina dalla A alla Z", "sortaz", () => DoSort(true)), Small("Ordina dalla Z alla A", "sortza", () => DoSort(false))), Large("Filtro", "filter", ToggleFilter), Col(Small("Cancella", "clear", () => Wb.ClearFilterCriteria(Cur, Ci), tip: "Cancella i criteri del filtro (restano le frecce)"), Small("Riapplica", "filter", () => { Wb.ReapplyFilter(Cur, Ci); G.RelayoutAll(); }), (_advB = (Button)Small("Avanzate", "filter", () => DropMenu(_advB!, ("Filtro avanzato...", AdvancedFilterDialog), ("Mostra tutte le righe", ClearAdvancedFilter)))))),
+        Group("Ordina e filtra", Col(Small("Ordina dalla A alla Z", "sortaz", () => DoSort(true)), Small("Ordina dalla Z alla A", "sortza", () => DoSort(false))), Large("Filtro", "filter", ToggleFilter), Col(Small("Cancella filtro", "clear", () => Wb.ClearFilterCriteria(Cur, Ci), tip: "Cancella i criteri del filtro (restano le frecce)"), Small("Riapplica", "filter", () => { Wb.ReapplyFilter(Cur, Ci); G.RelayoutAll(); }), (_advB = (Button)Small("Avanzate", "filter", () => DropMenu(_advB!, ("Filtro avanzato...", AdvancedFilterDialog), ("Mostra tutte le righe", ClearAdvancedFilter)))))),
         Group("Strumenti dati", Large("Testo in colonne", "table", TextToColumnsDialog), Large("Rimuovi duplicati", "table", RemoveDuplicatesDialog), Large("Convalida dati", "table", DataValidationDialog)),
         Group("Previsione", LargeMenu("Analisi di simulazione", "chart", b => DropMenu(b, ("Ricerca obiettivo...", GoalSeekDialog))), Large("Foglio previsione", "chart", ForecastDialog)));
 

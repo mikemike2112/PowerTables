@@ -104,3 +104,8 @@ Verificato con il validatore Open XML e con Excel vero via COM (apre senza ripri
 - **Layout di pagina / Anteprima interruzioni**: visualizzazioni di controllo, non l'editor di Excel. **Intestazioni**: nascoste solo le etichette. **Griglia e Intestazioni** ora sono salvate in `showGridLines`/`showRowColHeaders`.
 - **Temi**: cambia il tema dell'interfaccia di PowerTables, non il tema di colori del file (la tavolozza dei colori tema è fissa Office).
 - **Scheda Automatizza** (Nuovo script, Visualizza script): tolta dall'interfaccia, niente esecuzione di contenuto attivo. Gli script presenti in un file restano conservati al salvataggio.
+
+## Inserisci/elimina righe e colonne: grafici, collegamenti, regole estese
+- **Grafici**: quelli creati da PowerTables si aggiornano sul posto (ancoraggio, descrizione e testo dei riferimenti `c:f`): stili, colori, titoli, assi, legenda ed estensioni scritti da Excel restano identici (`ChartFormattingSurvivesLineInsertionInPlace`). Quelli creati da altri programmi non sono nel modello: i loro `c:f` seguono inserimenti/eliminazioni al salvataggio (`#REF!` se l'intervallo sparisce), il resto del grafico non si tocca; **non** seguono rinomina fogli né Taglia/Incolla, e la cache dei valori resta quella vecchia (Excel la rinfresca all'apertura). Ancoraggio dei grafici esterni: non spostato.
+- **Collegamenti interni** (`location`): seguono inserimenti/eliminazioni e Taglia/Incolla.
+- **Regole estese `x14`** (barre dati, elenchi da altri fogli ecc., in `extLst`): `sqref` e formule seguono inserimenti/eliminazioni al salvataggio; non seguono Taglia/Incolla né rinomina fogli. Annullare dopo un salvataggio non ripristina intervalli eliminati.

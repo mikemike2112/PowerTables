@@ -311,4 +311,24 @@ public class BugfixTests
         wb.Undo();
         Assert.Equal($"{n}!B5", (string?)t.Links[0].Attribute("location"));
     }
+
+    [Fact]
+    public void ExtendedX14RulesFollowRows()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0]; wb.AddSheet("Altro"); wb.SetValue(s, 1, 1, 1.0);
+        string p = Tmp("x14.xlsx"); XlsxWriter.Save(wb, p);
+        const string ext = "<extLst><ext uri=\"{78C0D931-6437-407d-A8A1-4F73C1A1C5C4}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataValidations count=\"1\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:dataValidation type=\"list\"><x14:formula1><xm:f>Altro!$A$2:$A$4</xm:f></x14:formula1><xm:sqref>B2:B4</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst>";
+        using (var z = ZipFile.Open(p, ZipArchiveMode.Update))
+        {
+            var e = z.Entries.First(x => x.FullName.StartsWith("xl/worksheets/sheet")); string xml; using (var r = new StreamReader(e.Open())) xml = r.ReadToEnd();
+            xml = xml.Replace("</worksheet>", ext + "</worksheet>"); string name = e.FullName; e.Delete(); using var w = new StreamWriter(z.CreateEntry(name).Open(), new UTF8Encoding(false)); w.Write(xml);
+        }
+        var w2 = XlsxReader.Open(p);
+        w2.InsertLines(w2.Sheets[0], true, 1, 2);        // sul foglio con la regola: B2:B4 → B4:B6
+        w2.InsertLines(w2.Sheets[1], true, 1, 1);        // sul foglio dell'elenco: A2:A4 → A3:A5
+        XlsxWriter.Save(w2, p);
+        using var zz = ZipFile.OpenRead(p);
+        string all = string.Concat(zz.Entries.Where(x => x.FullName.StartsWith("xl/worksheets/sheet")).Select(x => new StreamReader(x.Open()).ReadToEnd()));
+        Assert.Contains("<xm:sqref>B4:B6</xm:sqref>", all); Assert.Contains("<xm:f>Altro!$A$3:$A$5</xm:f>", all);
+    }
 }

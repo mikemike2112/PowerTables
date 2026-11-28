@@ -224,7 +224,7 @@ public static partial class XlsxWriter
         int maxR = Math.Max(1, sh.MaxRow), maxC = Math.Max(1, sh.MaxCol);
         SetChild(root, ns, "dimension", new XAttribute("ref", sh.MaxRow == 0 ? "A1" : "A1:" + Addr.A1(maxR, maxC)), replace: true);
         if (sh.LayoutDirty) { ApplyLayout(sh, root, ns); ApplySections(sh, root, ns, wsp); }
-        foreach (var op in sh.LineOps) ApplyLineOp(root, ns, op);
+        if (sh.Book != null) foreach (var op in sh.Book.Sheets.SelectMany(x => x.LineOps).ToList()) ApplyLineOp(root, ns, op, sh);
 
         // righe
         var sb = new StringBuilder(inner.Length + 4096);
@@ -368,10 +368,20 @@ public static partial class XlsxWriter
         return sb?.ToString() ?? s;
     }
 
-    /// <summary>Riporta un inserimento/eliminazione su formattazione condizionale, convalida dati e collegamenti.</summary>
-    static void ApplyLineOp(XElement root, XNamespace ns, LineOp op)
+    static readonly XNamespace Xm = "http://schemas.microsoft.com/office/excel/2006/main";
+
+    /// <summary>Riporta un inserimento/eliminazione sulle regole estese (extLst: x14 formattazione condizionale e convalida, es. barre dati, elenchi da altri fogli).
+    /// Le regole standard sono nel modello (Sheet.CondFmt/DataVal/Links) e seguono le righe in Lines.cs.</summary>
+    static void ApplyLineOp(XElement root, XNamespace ns, LineOp op, Sheet sh)
     {
-        // ponytail: formattazione condizionale, convalida e collegamenti sono nel modello (Sheet.CondFmt/DataVal/Links) e seguono le righe in Lines.cs → qui nulla da fare
+        if (root.Element(ns + "extLst") is not { } ext) return;
+        if (string.Equals(op.Sheet, sh.Name, StringComparison.OrdinalIgnoreCase))
+            foreach (var q in ext.Descendants(Xm + "sqref").ToList())
+            {
+                string v = Formulas.FormulaText.AdjustSqref(q.Value, op.Rows, op.At, op.Count);
+                if (v.Length == 0) q.Parent?.Remove(); else q.Value = v;
+            }
+        foreach (var f in ext.Descendants(Xm + "f").ToList()) f.Value = Formulas.FormulaText.AdjustLines(f.Value, sh.Name, op.Sheet, op.Rows, op.At, op.Count);
     }
 
     static readonly XNamespace RNs = XlsxReader.RelNs;
