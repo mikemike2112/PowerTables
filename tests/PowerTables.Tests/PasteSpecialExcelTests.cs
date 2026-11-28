@@ -14,7 +14,7 @@ public class PasteSpecialExcelTests
         ("A1", "2"), ("B1", "3"), ("C1", "=A1*10"),
         ("A5", "100"), ("B5", "t"), ("A11", "=A1+1"), ("B11", "7"),
         ("A20", "1"), ("A21", "2"), ("A22", "3"), ("B20", "=A20*2"), ("B21", "=A21*2+$A$20"), ("B22", "=A22*2"),
-        ("A30", "10"), ("B30", "20"), ("A31", "=SUM(A30:B30)"), ("B31", "=A31/2"),
+        ("A41", "5"), ("A42", "5"), ("A43", "5"), ("A44", "5"), ("C41", "=A41+1"), ("C42", "=A42*3"), ("C43", "=A43-2"), ("C44", "=A44/5"), ("A30", "10"), ("B30", "20"), ("A31", "=SUM(A30:B30)"), ("B31", "=A31/2"),
     ];
 
     static readonly Op[] Ops =
@@ -27,9 +27,13 @@ public class PasteSpecialExcelTests
         new("A1:B1", "A31", -4104, 5, false),        // dividi su formule
         new("A31:B31", "G30", -4123, -4142, false),  // solo formule
         new("A31:B31", "G31", -4163, -4142, true),   // valori trasposti
+        new("C1", "C41", -4104, 2, false),           // origine formula su destinazione formula: somma
+        new("C1", "C42", -4104, 4, false),           // ... moltiplica
+        new("C1", "C43", -4104, 3, false),           // ... sottrai
+        new("C1", "C44", -4104, 5, false),           // ... dividi
     ];
 
-    static readonly string[] Out = ["E7:E9", "E20:G21", "A5:C5", "A11:C11", "A30:B30", "A31:B31", "G30:H30", "G31:G32"];
+    static readonly string[] Out = ["E7:E9", "E20:G21", "A5:C5", "A11:C11", "A30:B30", "A31:B31", "G30:H30", "G31:G32", "C41:C44"];
 
     static int ComCode(CellError ce) { for (int c = 2000; c < 2100; c++) if (Errors.TryFromComCode(c, out var x) && x == ce) return c; return -1; }
 
