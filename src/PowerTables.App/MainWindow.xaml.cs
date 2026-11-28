@@ -247,6 +247,7 @@ public partial class MainWindow : Window
         var add = new Button { Content = "+", ToolTip = "Nuovo foglio" };
         add.Click += (_, _) => { var s = Wb.InsertSheet(); G.SwitchSheet(s); RebuildSheetTabs(); };
         SheetTabs.Children.Add(add);
+        DumpState();   // foglio attivo cambiato: aggiorna il dump per i test
     }
 
     void RenameSheet(Sheet s)
