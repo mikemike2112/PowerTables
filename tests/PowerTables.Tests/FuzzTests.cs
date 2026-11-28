@@ -7,7 +7,7 @@ public class FuzzTests
     public void RandomEditsSaveReopenAndValidate()
     {
         var log = new System.Text.StringBuilder(); int bad = 0;
-        for (int seed = 0; seed < 25; seed++)
+        for (int seed = 0; seed < 60; seed++)
         {
             var rnd = new Random(seed);
             var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0]; var t = wb.AddSheet("Altro");
@@ -16,14 +16,14 @@ public class FuzzTests
             var ops = new List<string>();
             for (int i = 0; i < 80; i++)
             {
-                int op = rnd.Next(25); int r = rnd.Next(1, 12), c = rnd.Next(1, 6), r2 = r + rnd.Next(0, 4), c2 = c + rnd.Next(0, 3);
+                int op = rnd.Next(34); int r = rnd.Next(1, 12), c = rnd.Next(1, 6), r2 = r + rnd.Next(0, 4), c2 = c + rnd.Next(0, 3);
                 var sh = rnd.Next(4) == 0 ? t : s;
                 string desc = $"op{op} r{r} c{c} r2{r2} c2{c2} sheet{sh.Name}";
                 try
                 {
                     switch (op)
                     {
-                        case 0: case 1: case 2: wb.Do("i", () => wb.SetInput(sh, r, c, new[] { "1", "abc", "=A1+1", "=SUM(A1:B3)", "=Altro!A1*2", "=Foglio1!B2", "2,5", "" }[rnd.Next(8)])); break;
+                        case 0: case 1: case 2: wb.Do("i", () => wb.SetInput(sh, r, c, new[] { "1", "abc", "=A1+1", "=SUM(A1:B3)", "=Altro!A1*2", "=Foglio1!B2", "2,5", "", "=SUM(Tabella1[Colonna1])", "=[@Colonna1]*2", "=SUM(A1:A3,C1:C2)", "=SUM(A1:B3 B2:C4)", "Colonna1", "Intestazione" }[rnd.Next(14)])); break;
                         case 3: wb.InsertLines(sh, rnd.Next(2) == 0, rnd.Next(1, 8), rnd.Next(1, 3)); break;
                         case 4: wb.DeleteLines(sh, rnd.Next(2) == 0, rnd.Next(1, 8), rnd.Next(1, 3)); break;
                         case 5: wb.Sort(sh, r, c, r2, c2, [(c, rnd.Next(2) == 0)], rnd.Next(2) == 0); break;
@@ -45,6 +45,15 @@ public class FuzzTests
                         case 22: wb.AddShape(sh, r, c, false, "rect", "t"); break;
                         case 23: wb.SetPrintArea(sh, (r, c, r2, c2)); break;
                         case 24: wb.Do("f", () => wb.FormatRange(sh, r, c, r2, c2, x => x with { FillColor = "FFFF0000" })); break;
+                        case 25: wb.InsertCells(sh, r, c, r2, c2, rnd.Next(2) == 0); break;
+                        case 26: wb.DeleteCells(sh, r, c, r2, c2, rnd.Next(2) == 0); break;
+                        case 27: wb.HideLines(sh, rnd.Next(2) == 0, r, r2, rnd.Next(2) == 0); break;
+                        case 28: wb.SetSheetHidden(sh, rnd.Next(2) == 0); break;
+                        case 29: if (clip != null) wb.PasteSpecial(clip, sh, r, c, (PasteWhat)rnd.Next(4), (PasteOp)rnd.Next(5), rnd.Next(2) == 0); break;
+                        case 30: if (sh.Tables.Count > 0) { if (rnd.Next(3) == 0) wb.RemoveTable(sh, sh.Tables[0]); else wb.RenameTable(sh, sh.Tables[0], "T" + rnd.Next(4)); } break;
+                        case 31: wb.SetHeaderFooter(sh, "&L&A&R&D", "&CPagina &P di &N"); break;
+                        case 32: wb.SetFitToPages(sh, rnd.Next(0, 3), rnd.Next(0, 3)); break;
+                        case 33: wb.SetPrintScale(sh, rnd.Next(5, 450)); break;
                         case 16: XlsxWriter.Save(wb, p); var w2 = XlsxReader.Open(p); if (w2.Sheets.Count != 2) throw new Exception("sheets"); break;
                     }
                 }
