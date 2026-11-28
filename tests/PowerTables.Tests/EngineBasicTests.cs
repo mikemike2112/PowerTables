@@ -42,6 +42,29 @@ public class EngineBasicTests
         Assert.Equal(f, FormulaText.ToDisplay(s.Get(1, 3).F!.Text));   // il testo con lo spazio si conserva
     }
 
+    // valori noti di Excel (tolleranza 1e-6)
+    [Theory]
+    [InlineData("SUMSQ(1,2,3)", 14.0)]
+    [InlineData("COMBIN(5,2)", 10.0)]
+    [InlineData("PERMUT(5,2)", 20.0)]
+    [InlineData("QUARTILE(A1:A2,1)", 12.5)]
+    [InlineData("SLOPE(A1:A2,{1;2})", 10.0)]
+    [InlineData("INTERCEPT(A1:A2,{1;2})", 0.0)]
+    [InlineData("FORECAST(3,A1:A2,{1;2})", 30.0)]
+    [InlineData("GEOMEAN(1,4)", 2.0)]
+    [InlineData("HARMEAN(1,4)", 1.6)]
+    [InlineData("AVEDEV(1,2,3,4)", 1.0)]
+    [InlineData("DEVSQ(1,2,3,4)", 5.0)]
+    [InlineData("SLN(30000,7500,10)", 2250.0)]
+    [InlineData("EFFECT(0.0525,4)", 0.0535426673707584)]
+    [InlineData("NOMINAL(0.053543,4)", 0.0525000)]
+    [InlineData("DAYS360(DATE(2011,1,30),DATE(2011,2,1))", 1.0)]
+    [InlineData("DAYS360(DATE(2011,1,1),DATE(2011,12,31))", 360.0)]
+    [InlineData("DAYS360(DATE(2011,1,1),DATE(2011,12,31),TRUE)", 359.0)]
+    [InlineData("IRR({-70000,12000,15000,18000,21000,26000})", 0.0866309480365)]
+    [InlineData("RATE(48,-200,8000)", 0.0077014724882)]
+    public void MoreFunctions(string f, double expected) => Assert.Equal(expected, Assert.IsType<double>(Calc(f)), 5e-6);
+
     [Fact] public void DivZero() => Assert.Equal(CellError.Div0, Calc("1/0"));
 
     [Fact]

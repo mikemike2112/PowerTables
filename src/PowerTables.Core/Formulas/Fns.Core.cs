@@ -11,7 +11,7 @@ public static partial class Fns
 
     static Fns()
     {
-        RegisterCore(); RegisterMath(); RegisterStats(); RegisterText(); RegisterLookup(); RegisterDate(); RegisterFinance();
+        RegisterCore(); RegisterMath(); RegisterStats(); RegisterText(); RegisterLookup(); RegisterDate(); RegisterFinance(); RegisterMore();
     }
 
     // ---- helper di registrazione ----
