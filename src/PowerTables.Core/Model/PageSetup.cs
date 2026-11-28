@@ -118,4 +118,28 @@ public sealed partial class Workbook
         }
         return (parts[0].ToString(), parts[1].ToString(), parts[2].ToString());
     }
+
+    /// <summary>Inserisce (o toglie, se già presente) un'interruzione manuale dopo la riga/colonna <paramref name="id"/>.</summary>
+    public void TogglePageBreak(Sheet s, bool rowBreak, int id, bool? on = null)
+    {
+        if (id < 1 || id >= (rowBreak ? Addr.MaxRow : Addr.MaxCol)) throw new ArgumentException("Posizione dell'interruzione non valida.");
+        var set = rowBreak ? s.RowBreaks : s.ColBreaks; bool had = set.Contains(id), want = on ?? !had;
+        if (had == want) return;
+        Do(want ? "Inserisci interruzione di pagina" : "Rimuovi interruzione di pagina", () =>
+        {
+            void Set(bool v) { if (v) set.Add(id); else set.Remove(id); s.LayoutDirty = true; }
+            Set(want); AddUndo(() => Set(had), () => Set(want));
+        });
+    }
+
+    public void ClearPageBreaks(Sheet s)
+    {
+        if (s.RowBreaks.Count == 0 && s.ColBreaks.Count == 0) return;
+        var rb = s.RowBreaks.ToList(); var cb = s.ColBreaks.ToList();
+        Do("Rimuovi interruzioni di pagina", () =>
+        {
+            void Set(bool clear) { s.RowBreaks.Clear(); s.ColBreaks.Clear(); if (!clear) { foreach (var x in rb) s.RowBreaks.Add(x); foreach (var x in cb) s.ColBreaks.Add(x); } s.LayoutDirty = true; }
+            Set(true); AddUndo(() => Set(false), () => Set(true));
+        });
+    }
 }

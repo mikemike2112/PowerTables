@@ -396,7 +396,7 @@ public static partial class XlsxWriter
     /// <summary>Riscrive dal modello conditionalFormatting, dataValidations, hyperlinks, printOptions, pageMargins, pageSetup.</summary>
     static void ApplySections(Sheet sh, XElement root, XNamespace ns, WorksheetPart wsp)
     {
-        foreach (var n in new[] { "conditionalFormatting", "dataValidations", "hyperlinks", "printOptions", "pageMargins", "pageSetup", "headerFooter" })
+        foreach (var n in new[] { "conditionalFormatting", "dataValidations", "hyperlinks", "printOptions", "pageMargins", "pageSetup", "headerFooter", "rowBreaks", "colBreaks" })
             foreach (var e in root.Elements(ns + n).ToList()) e.Remove();
         // se il foglio non ha mai avuto questi elementi nel modello ma li ha nel file in forma non letta (prefisso diverso) restano: nessuna perdita
         XElement Fix(XElement e) => Retarget(e, ns);
@@ -428,6 +428,13 @@ public static partial class XlsxWriter
         if (sh.PageMargins != null) InsertOrdered(root, ns, Fix(sh.PageMargins));
         if (sh.PageSetup != null) InsertOrdered(root, ns, Fix(sh.PageSetup));
         if (sh.HeaderFooter != null) InsertOrdered(root, ns, Fix(sh.HeaderFooter));
+        foreach (var (isRow, set) in new[] { (true, sh.RowBreaks), (false, sh.ColBreaks) })
+            if (set.Count > 0)
+            {
+                var el = new XElement(ns + (isRow ? "rowBreaks" : "colBreaks"), new XAttribute("count", set.Count), new XAttribute("manualBreakCount", set.Count));
+                foreach (var id in set) el.Add(new XElement(ns + "brk", new XAttribute("id", id), new XAttribute("max", isRow ? 16383 : 1048575), new XAttribute("man", 1)));
+                InsertOrdered(root, ns, el);
+            }
         // adatta a pagine: sheetPr/pageSetUpPr
         var spr = root.Element(ns + "sheetPr"); var psp = spr?.Element(ns + "pageSetUpPr");
         if (sh.FitToPage)

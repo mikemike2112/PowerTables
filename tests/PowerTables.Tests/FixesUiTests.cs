@@ -145,4 +145,26 @@ public class FixesUiTests
         Assert.True(new FileInfo(path).Length > 1000);
         ui.KillOwn();
     }
+
+    [Fact]
+    public void PageBreaks_InsertAndRemove_FromLayoutTab()
+    {
+        using var lk = UiLock.Acquire();
+        using var ui = UiDriver.Launch();
+        Guard(ui, "breaks", () =>
+        {
+            ui.EnterValue(1, 1, "a", "a");
+            ui.Retry(() => ui.ClickCell(3, 2), () => ui.TryProbe(out var p) && p["active"] == "3,2");
+            ui.ClickUntil("Tab_Layout_di_pagina", "Interruzioni");
+            ui.ClickUntil("Interruzioni", "Inserisci interruzione sopra la riga attiva"); ui.Click("Inserisci interruzione sopra la riga attiva");
+            var d = ui.DumpUntil(x => x.GetProperty("rowBreaks").GetArrayLength() == 1);
+            Assert.Equal(2, d.GetProperty("rowBreaks")[0].GetInt32());              // interruzione dopo la riga 2 = sopra la 3
+            ui.ClickUntil("Interruzioni", "Inserisci interruzione a sinistra della colonna attiva"); ui.Click("Inserisci interruzione a sinistra della colonna attiva");
+            d = ui.DumpUntil(x => x.GetProperty("colBreaks").GetArrayLength() == 1);
+            Assert.Equal(1, d.GetProperty("colBreaks")[0].GetInt32());
+            ui.ClickUntil("Interruzioni", "Rimuovi tutte le interruzioni"); ui.Click("Rimuovi tutte le interruzioni");
+            d = ui.DumpUntil(x => x.GetProperty("rowBreaks").GetArrayLength() == 0 && x.GetProperty("colBreaks").GetArrayLength() == 0);
+        });
+        ui.KillOwn();
+    }
 }

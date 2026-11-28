@@ -57,13 +57,13 @@ public static class PdfExport
         return (1, 1, mr, mc);
     }
 
-    static List<(int From, int To)> Split(int from, int to, Func<int, double> size, double avail)
+    static List<(int From, int To)> Split(int from, int to, Func<int, double> size, double avail, SortedSet<int>? breaks = null)
     {
         var l = new List<(int, int)>(); int start = from; double acc = 0;
         for (int i = from; i <= to; i++)
         {
             double sz = size(i);
-            if (acc + sz > avail && i > start) { l.Add((start, i - 1)); start = i; acc = 0; }
+            if ((acc + sz > avail || breaks?.Contains(i - 1) == true) && i > start) { l.Add((start, i - 1)); start = i; acc = 0; }
             acc += sz;
         }
         l.Add((start, to));
@@ -94,7 +94,7 @@ public static class PdfExport
         double cw = pw - (m.Left + m.Right) * Pt, ch = ph - (m.Top + m.Bottom) * Pt;
         if (cw < 36 || ch < 36) throw new ArgumentException("I margini lasciano troppo poco spazio nella pagina.");
         double sc = ScaleFactor(wb, s, range, cw, ch);
-        var rp = Split(range.R1, range.R2, r => s.RowHeight(r), ch / sc); var cp = Split(range.C1, range.C2, c => ColPt(s, c), cw / sc);
+        var rp = Split(range.R1, range.R2, r => s.RowHeight(r), ch / sc, s.FitToPage ? null : s.RowBreaks); var cp = Split(range.C1, range.C2, c => ColPt(s, c), cw / sc, s.FitToPage ? null : s.ColBreaks);
         if ((long)rp.Count * cp.Count > MaxPages) throw new ArgumentException($"L'area di stampa richiede troppe pagine (oltre {MaxPages}): impostare un'area di stampa più piccola.");
         return (rp, cp, range);
     }

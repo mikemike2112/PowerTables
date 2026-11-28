@@ -75,6 +75,8 @@ public sealed class Sheet
     public XElement? PageMargins, PageSetup, PrintOptions, HeaderFooter;
     /// <summary>sheetPr/pageSetUpPr@fitToPage: la stampa si adatta a fitToWidth x fitToHeight pagine invece di usare la scala.</summary>
     public bool FitToPage;
+    /// <summary>Interruzioni di pagina manuali: id = riga (o colonna) dopo la quale si va a capo.</summary>
+    public SortedSet<int> RowBreaks = [], ColBreaks = [];
     /// <summary>Incrementato a ogni modifica di CondFmt (invalida la cache delle regole).</summary>
     public int CfVersion;
 

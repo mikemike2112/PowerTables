@@ -75,6 +75,7 @@ public sealed partial class Workbook
             if (rows) (n.R1, n.R2) = (a1, a2); else (n.C1, n.C2) = (a1, a2);
             return n;
         });
+        var oldBreaks = (rows ? s.RowBreaks : s.ColBreaks).ToList();
         Begin(name);
         try
         {
@@ -132,6 +133,11 @@ public sealed partial class Workbook
                 }
                 s.RecomputeExtent();
                 AdjustSections(s, rows, at, count);
+                {   // interruzioni di pagina manuali: seguono le righe/colonne (quelle sulle righe eliminate spariscono)
+                    var set = rows ? s.RowBreaks : s.ColBreaks; var moved = new List<int>();
+                    foreach (var id in set) { if (count > 0) moved.Add(id >= at ? id + count : id); else if (id < at) moved.Add(id); else if (id >= at - count) moved.Add(id + count); }
+                    set.Clear(); foreach (var id in moved) set.Add(id);
+                }
                 foreach (var sh in Sheets.Where(x => !ReferenceEquals(x, s)))   // convalide/formattazioni di altri fogli che puntano a questo (es. elenco da un altro foglio)
                 {
                     foreach (var fe in sh.CondFmt.Concat(sh.DataVal).SelectMany(e => e.Descendants()).Where(x => x.Name.LocalName is "formula" or "formula1" or "formula2")) fe.Value = FormulaText.AdjustLines(fe.Value, sh.Name, s.Name, rows, at, count);
@@ -146,6 +152,7 @@ public sealed partial class Workbook
                 s.Merges.Clear(); s.Merges.AddRange(oldMerges);
                 s.Filter = oldFilterCopy == null ? null : new AutoFilterState { R1 = oldFilterCopy.R1, C1 = oldFilterCopy.C1, R2 = oldFilterCopy.R2, C2 = oldFilterCopy.C2, Allowed = new(oldFilterCopy.Allowed), Dirty = true };
                 s.MaxRow = oldMaxR; s.MaxCol = oldMaxC;
+                { var set = rows ? s.RowBreaks : s.ColBreaks; set.Clear(); foreach (var id in oldBreaks) set.Add(id); }
                 SetList(s.CondFmt, oldCf); SetList(s.DataVal, oldDv); SetList(s.Links, oldLk); s.CfVersion++; foreach (var (x, cf, dv, lk) in oldOthers) { SetList(x.CondFmt, cf); SetList(x.DataVal, dv); SetList(x.Links, lk); x.CfVersion++; x.LayoutDirty = true; } s.Tables.Clear(); s.Tables.AddRange(oldTb.Select(t => t.Clone()));
                 Touch();
             }

@@ -212,6 +212,18 @@ public partial class MainWindow
     void MarginsMenu(Button anchor) => DropMenu(anchor,
         ("Normali", () => Wb.SetMargins(Cur, Margins.Normal)), ("Larghi", () => Wb.SetMargins(Cur, Margins.Wide)), ("Stretti", () => Wb.SetMargins(Cur, Margins.Narrow)));
 
+    /// <summary>Interruzioni di pagina manuali: sopra la riga attiva e/o a sinistra della colonna attiva.</summary>
+    void BreaksMenu(Button anchor)
+    {
+        void Do(Action a) { try { a(); DumpState(); } catch (ArgumentException ex) { ThemedDialog.Notify(this, ex.Message, DialogIcon.Warning); } }
+        DropMenu(anchor,
+            ("Inserisci interruzione sopra la riga attiva", () => Do(() => Wb.TogglePageBreak(Cur, true, G.ActiveRow - 1, true))),
+            ("Inserisci interruzione a sinistra della colonna attiva", () => Do(() => Wb.TogglePageBreak(Cur, false, G.ActiveCol - 1, true))),
+            ("Rimuovi interruzione sopra la riga attiva", () => Do(() => Wb.TogglePageBreak(Cur, true, G.ActiveRow - 1, false))),
+            ("Rimuovi interruzione a sinistra della colonna attiva", () => Do(() => Wb.TogglePageBreak(Cur, false, G.ActiveCol - 1, false))),
+            ("Rimuovi tutte le interruzioni", () => Do(() => Wb.ClearPageBreaks(Cur))));
+    }
+
     /// <summary>Scala di stampa e adatta a pagine.</summary>
     void FitMenu(Button anchor) => DropMenu(anchor,
         ("Nessun adattamento (100%)", () => Wb.SetPrintScale(Cur, 100)),

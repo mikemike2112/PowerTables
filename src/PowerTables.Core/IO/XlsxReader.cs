@@ -185,6 +185,13 @@ public static class XlsxReader
                 case "hyperlink" when r.Depth == 2 && r.NamespaceURI == MainNs: sh.Links.Add(ReadEl(r)); break;
                 case "pageMargins" when r.Depth == 1 && r.NamespaceURI == MainNs: sh.PageMargins = ReadEl(r); break;
                 case "pageSetup" when r.Depth == 1 && r.NamespaceURI == MainNs: sh.PageSetup = ReadEl(r); break;
+                case "rowBreaks" or "colBreaks" when r.Depth == 1 && r.NamespaceURI == MainNs:
+                    {
+                        bool isRow = r.LocalName == "rowBreaks";
+                        foreach (var b in ReadEl(r).Elements().Where(x => x.Name.LocalName == "brk" && (string?)x.Attribute("man") is "1" or "true"))
+                            if ((int?)b.Attribute("id") is int id && id >= 1) (isRow ? sh.RowBreaks : sh.ColBreaks).Add(id);
+                        break;
+                    }
                 case "headerFooter" when r.Depth == 1 && r.NamespaceURI == MainNs: sh.HeaderFooter = ReadEl(r); break;
                 case "pageSetUpPr" when r.Depth == 2 && r.NamespaceURI == MainNs: sh.FitToPage = r.GetAttribute("fitToPage") is "1" or "true"; break;
                 case "printOptions" when r.Depth == 1 && r.NamespaceURI == MainNs: sh.PrintOptions = ReadEl(r); break;

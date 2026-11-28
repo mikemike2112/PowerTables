@@ -79,4 +79,31 @@ public class PdfExportTests
         }
         finally { File.Delete(f); }
     }
+
+    [Fact]
+    public void ManualPageBreaksSplitPdfSurviveSaveAndFollowLines()
+    {
+        string f = Tmp("brk-" + Guid.NewGuid().ToString("N") + ".xlsx"), p = Tmp("brk.pdf");
+        try
+        {
+            var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+            wb.Do("x", () => { for (int r = 1; r <= 10; r++) { wb.SetValue(s, r, 1, "Riga " + r); wb.SetValue(s, r, 2, r); } });
+            Assert.Equal(1, PdfExport.Export(wb, s, p));
+            wb.TogglePageBreak(s, true, 3); wb.TogglePageBreak(s, true, 7); wb.TogglePageBreak(s, false, 1);
+            Assert.Equal(6, PdfExport.Export(wb, s, p));                       // 3 fasce di righe x 2 di colonne
+            wb.TogglePageBreak(s, true, 7); Assert.Equal(4, PdfExport.Export(wb, s, p)); wb.Undo(); Assert.Contains(7, s.RowBreaks);
+            Assert.Throws<ArgumentException>(() => wb.TogglePageBreak(s, true, 0));
+            XlsxWriter.Save(wb, f);
+            var s2 = XlsxReader.Open(f).Sheets[0];
+            Assert.Equal([3, 7], s2.RowBreaks.ToArray()); Assert.Equal([1], s2.ColBreaks.ToArray());
+            using (var d = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(f, false)) Assert.Empty(new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(d));
+            wb.InsertLines(s, true, 5, 2); Assert.Equal([3, 9], s.RowBreaks.ToArray());   // la seconda scende, la prima no
+            wb.DeleteLines(s, true, 1, 1); Assert.Equal([2, 8], s.RowBreaks.ToArray());
+            wb.Undo(); wb.Undo(); Assert.Equal([3, 7], s.RowBreaks.ToArray());
+            wb.ClearPageBreaks(s); Assert.Empty(s.RowBreaks); wb.Undo(); Assert.Equal(2, s.RowBreaks.Count);
+            XlsxWriter.Save(wb, f); wb.ClearPageBreaks(s); XlsxWriter.Save(wb, f);
+            var s3 = XlsxReader.Open(f).Sheets[0]; Assert.Empty(s3.RowBreaks); Assert.Empty(s3.ColBreaks);
+        }
+        finally { File.Delete(f); }
+    }
 }
