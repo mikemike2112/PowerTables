@@ -94,6 +94,7 @@ public static class XlsxReader
             using (var s = wsp.GetStream(FileMode.Open, FileAccess.Read)) { var ms = new MemoryStream(); s.CopyTo(ms); sb = ms.ToArray(); }
             LoadSheet(sh, sb, sst, richSst);
             XlsxObjects.Load(sh, wsp);
+            XlsxPivot.LoadTables(wb, sh, wsp);
             foreach (var tp in wsp.TableDefinitionParts)
             {
                 try

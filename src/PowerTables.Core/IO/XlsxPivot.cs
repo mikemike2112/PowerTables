@@ -16,6 +16,53 @@ static class XlsxPivot
         catch (System.Xml.XmlException) { return null; }
     }
 
+    static string Uri(OpenXmlPart p) => p.Uri.ToString();
+
+    /// <summary>Legge posizione e sorgente delle pivot già nel file (solo per aggiornarle con inserimenti/eliminazioni e rinomina del foglio; il resto resta intatto).</summary>
+    public static void LoadTables(Workbook wb, Sheet sh, WorksheetPart wsp)
+    {
+        foreach (var pt in wsp.PivotTableParts)
+        {
+            try
+            {
+                XDocument d; using (var st = pt.GetStream(FileMode.Open, FileAccess.Read)) d = XDocument.Load(st);
+                if ((string?)d.Root?.Element(d.Root.Name.Namespace + "location")?.Attribute("ref") is { } loc) wb.PivotTables.Add(new PivotTableInfo { PartUri = Uri(pt), Location = loc, Host = sh });
+                if (pt.PivotTableCacheDefinitionPart is { } cp && !wb.PivotCaches.Any(c => c.PartUri == Uri(cp)))
+                {
+                    XDocument cd; using (var st = cp.GetStream(FileMode.Open, FileAccess.Read)) cd = XDocument.Load(st);
+                    var ws = cd.Root?.Element(cd.Root.Name.Namespace + "cacheSource")?.Element(cd.Root.Name.Namespace + "worksheetSource");
+                    if (ws != null && (string?)ws.Attribute("sheet") is { } sn && (string?)ws.Attribute("ref") is { } rf && (string?)ws.Attribute("name") == null)
+                        wb.PivotCaches.Add(new PivotCacheInfo { PartUri = Uri(cp), SrcSheet = sn, SrcRef = rf });
+                }
+            }
+            catch (System.Xml.XmlException) { }   // pivot illeggibile: resta intatta
+        }
+    }
+
+    /// <summary>Riporta nel file sorgenti e posizioni cambiate delle pivot esistenti (attributi `ref` e `sheet`); il resto della parte non si tocca.</summary>
+    public static void ApplyFile(Workbook wb, WorkbookPart wbp, ref bool wbChanged)
+    {
+        foreach (var c in wb.PivotCaches.Where(c => c.Dirty))
+        {
+            var part = wbp.PivotTableCacheDefinitionParts.FirstOrDefault(p => Uri(p) == c.PartUri);
+            if (part != null) { Edit(part, doc => doc.Root?.Element(doc.Root.Name.Namespace + "cacheSource")?.Element(doc.Root.Name.Namespace + "worksheetSource") is { } w && Set(w, c.SrcSheet, c.SrcRef)); wbChanged = true; }
+            c.Dirty = false;
+        }
+        foreach (var t in wb.PivotTables.Where(t => t.Dirty))
+        {
+            if (t.Host.PartId != null && wbp.GetPartById(t.Host.PartId) is WorksheetPart wsp && wsp.PivotTableParts.FirstOrDefault(p => Uri(p) == t.PartUri) is { } part)
+                Edit(part, doc => doc.Root?.Element(doc.Root.Name.Namespace + "location") is { } l && Set(l, null, t.Location));
+            t.Dirty = false;
+        }
+        static bool Set(XElement e, string? sheet, string reference) { bool ch = false; if (sheet != null && (string?)e.Attribute("sheet") != sheet) { e.SetAttributeValue("sheet", sheet); ch = true; } if ((string?)e.Attribute("ref") != reference) { e.SetAttributeValue("ref", reference); ch = true; } return ch; }
+        static void Edit(OpenXmlPart part, Func<XDocument, bool> f)
+        {
+            XDocument doc; using (var st = part.GetStream(FileMode.Open, FileAccess.Read)) doc = XDocument.Load(st, LoadOptions.PreserveWhitespace);
+            if (!f(doc)) return;
+            using var os = part.GetStream(FileMode.Create); doc.Save(os);
+        }
+    }
+
     public static void Apply(Workbook wb, WorkbookPart wbp, DocumentFormat.OpenXml.Spreadsheet.Workbook wbRoot, ref bool wbChanged)
     {
         foreach (var sh in wb.Sheets.Where(x => x.PivotsDirty && x.PartId != null))

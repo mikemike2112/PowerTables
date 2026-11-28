@@ -76,6 +76,7 @@ public sealed partial class Workbook
             return n;
         });
         var oldBreaks = (rows ? s.RowBreaks : s.ColBreaks).ToList();
+        Action undoPivots = () => { };
         Begin(name);
         try
         {
@@ -133,6 +134,7 @@ public sealed partial class Workbook
                 }
                 s.RecomputeExtent();
                 AdjustSections(s, rows, at, count);
+                undoPivots = AdjustFilePivots(s, rows, at, count);
                 {   // interruzioni di pagina manuali: seguono le righe/colonne (quelle sulle righe eliminate spariscono)
                     var set = rows ? s.RowBreaks : s.ColBreaks; var moved = new List<int>();
                     foreach (var id in set) { if (count > 0) moved.Add(id >= at ? id + count : id); else if (id < at) moved.Add(id); else if (id >= at - count) moved.Add(id + count); }
@@ -153,6 +155,7 @@ public sealed partial class Workbook
                 s.Filter = oldFilterCopy == null ? null : new AutoFilterState { R1 = oldFilterCopy.R1, C1 = oldFilterCopy.C1, R2 = oldFilterCopy.R2, C2 = oldFilterCopy.C2, Allowed = new(oldFilterCopy.Allowed), Dirty = true };
                 s.MaxRow = oldMaxR; s.MaxCol = oldMaxC;
                 { var set = rows ? s.RowBreaks : s.ColBreaks; set.Clear(); foreach (var id in oldBreaks) set.Add(id); }
+                undoPivots();
                 SetList(s.CondFmt, oldCf); SetList(s.DataVal, oldDv); SetList(s.Links, oldLk); s.CfVersion++; foreach (var (x, cf, dv, lk) in oldOthers) { SetList(x.CondFmt, cf); SetList(x.DataVal, dv); SetList(x.Links, lk); x.CfVersion++; x.LayoutDirty = true; } s.Tables.Clear(); s.Tables.AddRange(oldTb.Select(t => t.Clone()));
                 Touch();
             }

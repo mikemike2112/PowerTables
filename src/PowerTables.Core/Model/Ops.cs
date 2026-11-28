@@ -474,6 +474,7 @@ public sealed partial class Workbook
                 foreach (var lk in sh.Links) if ((string?)lk.Attribute("location") is { } loc) lk.SetAttributeValue("location", FormulaText.RenameSheet(loc, from, to));
                 sh.CfVersion++; sh.LayoutDirty = true;
             }
+            foreach (var pc in PivotCaches.Where(c => string.Equals(c.SrcSheet, from, StringComparison.OrdinalIgnoreCase))) { pc.SrcSheet = to; pc.Dirty = true; }   // sorgente delle pivot del file
             NamesDirty = true; InvalidateGraph(); _formulasChanged = true; FormulasChangedSinceOpen = true;
             foreach (var sh in Sheets) foreach (var kv in sh.Cells) if (kv.Value.F != null) _changed.Add((sh, kv.Key));
         }

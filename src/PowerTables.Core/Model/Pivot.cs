@@ -3,6 +3,11 @@ using System.Globalization;
 namespace PowerTables.Core;
 
 /// <summary>Tabella pivot minima creata da PowerTables: un campo riga, un campo valori con somma o conteggio. Excel la ricalcola all'apertura (refreshOnLoad).</summary>
+/// <summary>Cache di una tabella pivot già nel file: intervallo sorgente (foglio + riferimento A1). Si aggiorna con inserimenti/eliminazioni e rinomina del foglio.</summary>
+public sealed class PivotCacheInfo { public string PartUri = "", SrcSheet = "", SrcRef = ""; public bool Dirty; }
+/// <summary>Posizione (location ref) di una tabella pivot già nel file.</summary>
+public sealed class PivotTableInfo { public string PartUri = "", Location = ""; public Sheet Host = null!; public bool Dirty; }
+
 public sealed class PivotDef
 {
     public string Name = "";
@@ -18,6 +23,19 @@ public sealed class PivotDef
 
 public sealed partial class Workbook
 {
+    public readonly List<PivotCacheInfo> PivotCaches = [];
+    public readonly List<PivotTableInfo> PivotTables = [];
+
+    /// <summary>Aggiorna sorgenti e posizioni delle pivot del file dopo righe/colonne inserite o eliminate in <paramref name="s"/>; restituisce come annullare.</summary>
+    Action AdjustFilePivots(Sheet s, bool rows, int at, int count)
+    {
+        var oc = PivotCaches.Select(c => (c, c.SrcRef)).ToList(); var ot = PivotTables.Select(t => (t, t.Location)).ToList();
+        string Adj(string r) { string n = Formulas.FormulaText.AdjustLines(r, s.Name, s.Name, rows, at, count); return n.Contains("#REF!") ? r : n; }   // ponytail: sorgente/posizione eliminata → resta com'è (Excel la segnalerebbe)
+        foreach (var c in PivotCaches.Where(c => string.Equals(c.SrcSheet, s.Name, StringComparison.OrdinalIgnoreCase))) { string n = Adj(c.SrcRef); if (n != c.SrcRef) { c.SrcRef = n; c.Dirty = true; } }
+        foreach (var t in PivotTables.Where(t => ReferenceEquals(t.Host, s))) { string n = Adj(t.Location); if (n != t.Location) { t.Location = n; t.Dirty = true; } }
+        return () => { foreach (var (c, r) in oc) { c.SrcRef = r; c.Dirty = true; } foreach (var (t, r) in ot) { t.Location = r; t.Dirty = true; } };
+    }
+
     /// <summary>Crea la tabella pivot: scrive le celle dell'output (valori) nel foglio di destinazione e registra la definizione per il file. Un solo Annulla.</summary>
     public PivotDef CreatePivot(Sheet src, (int R1, int C1, int R2, int C2) area, int rowCol, int dataCol, bool count, Sheet dest, int destR, int destC, CultureInfo? ci = null)
     {

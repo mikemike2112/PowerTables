@@ -59,4 +59,29 @@ public class PivotTests
         wb.Undo(); XlsxWriter.Save(wb, p);
         Assert.Empty(Errors(p)); Assert.DoesNotContain(Entries(p), e => e.StartsWith("xl/pivotTables/pivotTable")); Assert.DoesNotContain(Entries(p), e => e.Contains("pivotCacheDefinition"));
     }
+
+    [Fact]
+    public void FilePivotSourceAndLocationFollowLinesAndSheetRename()
+    {
+        string f = Path.Combine(TestUtil.Root, "tests", "work", "pivot-" + Guid.NewGuid().ToString("N") + ".xlsx");
+        Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+        try
+        {
+            var (wb0, s0) = Data(); wb0.CreatePivot(s0, (1, 1, 6, 3), 1, 3, false, s0, 1, 6); XlsxWriter.Save(wb0, f);
+            var wb = XlsxReader.Open(f); var s = wb.Sheets[0];
+            Assert.Single(wb.PivotCaches); Assert.Single(wb.PivotTables);
+            string Part(string entry) { using var z = ZipFile.OpenRead(f); return new StreamReader(z.Entries.First(e => e.FullName.Contains(entry)).Open()).ReadToEnd(); }
+            wb.InsertLines(s, true, 3, 1);                                               // una riga dentro la sorgente (A1:C6) e dentro la pivot (F1:G5)
+            XlsxWriter.Save(wb, f);
+            Assert.Contains("ref=\"A1:C7\"", Part("pivotCacheDefinition")); Assert.Contains("ref=\"F1:G6\"", Part("pivotTable"));
+            wb.RenameSheet(s, "Dati nuovi"); XlsxWriter.Save(wb, f);
+            Assert.Contains("sheet=\"Dati nuovi\"", Part("pivotCacheDefinition"));
+            using (var d = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(f, false)) Assert.Empty(new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(d));
+            wb.Undo(); wb.Undo(); XlsxWriter.Save(wb, f);                                  // annulla rinomina e inserimento
+            Assert.Contains("ref=\"A1:C6\"", Part("pivotCacheDefinition")); Assert.Contains("sheet=\"Foglio1\"", Part("pivotCacheDefinition")); Assert.Contains("ref=\"F1:G5\"", Part("pivotTable"));
+            wb.DeleteLines(s, true, 2, 1); XlsxWriter.Save(wb, f);                          // elimina la riga 2: sorgente A1:C5, pivot F1:G4
+            Assert.Contains("ref=\"A1:C5\"", Part("pivotCacheDefinition")); Assert.Contains("ref=\"F1:G4\"", Part("pivotTable"));
+        }
+        finally { File.Delete(f); }
+    }
 }

@@ -117,6 +117,7 @@ public static partial class XlsxWriter
                 if (t != dn.Text) { dn.Text = t; wbChanged = true; }
             }
         XlsxPivot.Apply(wb, wbp, wbRoot, ref wbChanged);
+        XlsxPivot.ApplyFile(wb, wbp, ref wbChanged);
         if (wbRoot.Sheets != null)
         {
             var els = wbRoot.Sheets.Elements<DocumentFormat.OpenXml.Spreadsheet.Sheet>().ToList();
