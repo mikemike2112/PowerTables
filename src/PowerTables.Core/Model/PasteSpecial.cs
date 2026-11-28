@@ -22,14 +22,28 @@ public sealed partial class Workbook
                     int tr = r + (transpose ? j : i), tc = c + (transpose ? i : j);
                     if (tr > r2 || tc > c2) continue;
                     var src = clip.Cells[i, j]; var dst = s.Get(tr, tc); var nc = dst;
+                    // formula d'origine adattata alla cella di arrivo (con Trasponi i riferimenti dentro l'area si trasportano nella posizione trasposta)
+                    string? moved = src.F is { Opaque: false } sf
+                        ? (transpose ? FormulaText.TransposeRefs(sf.Text, clip.Source.Name, clip.Row, clip.Col, clip.Row + clip.Rows - 1, clip.Col + clip.Cols - 1, r, c, tr - (clip.Row + i), tc - (clip.Col + j))
+                                     : FormulaText.Shift(sf.Text, tr - (clip.Row + i), tc - (clip.Col + j)))
+                        : null;
                     if (what == PasteWhat.Formats) nc.Style = src.Style;
                     else
                     {
                         bool keepFormula = what != PasteWhat.Values && op == PasteOp.None;
                         nc = src;
-                        if (src.F != null) nc.F = keepFormula && !src.F.Opaque ? new FormulaInfo { Text = FormulaText.Shift(src.F.Text, tr - (clip.Row + i), tc - (clip.Col + j)) } : null;
+                        if (src.F != null) nc.F = keepFormula && moved != null ? new FormulaInfo { Text = moved } : null;
                         if (what != PasteWhat.All) nc.Style = dst.Style;
-                        if (op != PasteOp.None && src.Kind == CellKind.Num && dst.Kind is CellKind.Num or CellKind.Empty)
+                        string sym = op switch { PasteOp.Add => "+", PasteOp.Subtract => "-", PasteOp.Multiply => "*", _ => "/" };
+                        if (op != PasteOp.None && moved != null && what != PasteWhat.Values && dst.Kind is CellKind.Num or CellKind.Empty or CellKind.Bool)
+                        {
+                            // origine formula: la destinazione diventa =<dest>op(<formula d'origine>), dest = formula, numero o 0 se vuota (come Excel)
+                            string left = dst.F is { Opaque: false } lf ? (op is PasteOp.Multiply or PasteOp.Divide ? "(" + lf.Text + ")" : lf.Text)
+                                : dst.Kind == CellKind.Empty ? "0" : (dst.Kind == CellKind.Bool ? (dst.Num != 0 ? "TRUE" : "FALSE") : dst.Num.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+                            nc = dst; nc.F = new FormulaInfo { Text = left + sym + "(" + moved + ")", CellAttrs = dst.F?.CellAttrs };
+                            if (what == PasteWhat.All) nc.Style = src.Style;
+                        }
+                        else if (op != PasteOp.None && src.Kind == CellKind.Num && dst.Kind is CellKind.Num or CellKind.Empty)
                         {
                             double a = dst.Kind == CellKind.Num ? dst.Num : 0, b = src.Num;
                             if (op == PasteOp.Divide && b == 0) { nc.Kind = CellKind.Err; nc.Num = (int)CellError.Div0; nc.Obj = null; }
@@ -41,7 +55,6 @@ public sealed partial class Workbook
                             nc.F = null; if (what == PasteWhat.All) nc.Style = src.Style;
                             if (dst.F is { Opaque: false } df)   // formula di destinazione: si compone =(formula)op valore, il valore si ricalcola
                             {
-                                string sym = op switch { PasteOp.Add => "+", PasteOp.Subtract => "-", PasteOp.Multiply => "*", _ => "/" };
                                 nc = dst; nc.F = new FormulaInfo { Text = "(" + df.Text + ")" + sym + src.Num.ToString("R", System.Globalization.CultureInfo.InvariantCulture), CellAttrs = df.CellAttrs };
                                 if (what == PasteWhat.All) nc.Style = src.Style;
                             }

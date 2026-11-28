@@ -447,14 +447,14 @@ public class BugfixTests
         wb.PasteSpecial(clip, s, 3, 1, PasteWhat.Values, PasteOp.None, false);       // C1 era formula: arriva il valore
         Assert.Equal(20.0, s.GetValue(3, 3)); Assert.Null(s.Get(3, 3).F);
         wb.PasteSpecial(clip, s, 5, 1, PasteWhat.All, PasteOp.Add, false);           // 100+2, testo invariato, C5 vuoto+20
-        Assert.Equal(102.0, s.GetValue(5, 1)); Assert.Equal("t", s.GetValue(5, 2)); Assert.Equal(20.0, s.GetValue(5, 3));
+        Assert.Equal(102.0, s.GetValue(5, 1)); Assert.Equal("t", s.GetValue(5, 2)); Assert.Equal(1020.0, s.GetValue(5, 3));   // C5: =0+(A5*10), come Excel
         wb.PasteSpecial(clip, s, 7, 5, PasteWhat.All, PasteOp.None, true);           // 1x3 -> 3x1, la formula resta formula con i riferimenti spostati
-        Assert.Equal(2.0, s.GetValue(7, 5)); Assert.Equal(3.0, s.GetValue(8, 5)); Assert.Equal("C9*10", wb.EditText(s, 9, 5).TrimStart('='));
+        Assert.Equal(2.0, s.GetValue(7, 5)); Assert.Equal(3.0, s.GetValue(8, 5)); Assert.Equal("E7*10", wb.EditText(s, 9, 5).TrimStart('=')); Assert.Equal(20.0, s.GetValue(9, 5));   // A1 sta nell'area copiata: segue la trasposizione (valori di Excel)
         wb.Do("f", () => wb.SetFormula(s, 11, 1, "A1+1"));
         wb.PasteSpecial(clip, s, 11, 1, PasteWhat.Values, PasteOp.Multiply, false);   // destinazione formula: =(A1+1)*2
         Assert.Equal("(A1+1)*2", wb.EditText(s, 11, 1).TrimStart('=')); Assert.Equal(6.0, s.GetValue(11, 1));
         wb.PasteSpecial(clip, s, 3, 1, PasteWhat.Formulas, PasteOp.Divide, false);   // 2/2, 3/3, 20/20
-        Assert.Equal(1.0, s.GetValue(3, 1)); Assert.Equal(1.0, s.GetValue(3, 3));
+        Assert.Equal(1.0, s.GetValue(3, 1)); Assert.Equal("20/(A3*10)", wb.EditText(s, 3, 3).TrimStart('=')); Assert.Equal(2.0, s.GetValue(3, 3));   // origine formula: =dest/(formula)
         wb.Undo(); Assert.Equal(2.0, s.GetValue(3, 1));
     }
 
@@ -487,5 +487,22 @@ public class BugfixTests
         Assert.NotNull(s.Get(3, 1).F);
         wb.DeleteLines(s, true, 3, 1);   // eliminarla è lecito
         Assert.Null(s.Get(3, 1).F);
+    }
+
+    [Fact]
+    public void PasteSpecialMatchesExcelOnTransposedBlockAndFormulaOperation()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        wb.Do("x", () =>
+        {
+            wb.SetValue(s, 20, 1, 1.0); wb.SetValue(s, 21, 1, 2.0); wb.SetValue(s, 22, 1, 3.0);
+            wb.SetFormula(s, 20, 2, "A20*2"); wb.SetFormula(s, 21, 2, "A21*2+$A$20"); wb.SetFormula(s, 22, 2, "A22*2");
+            wb.SetValue(s, 1, 1, 2.0); wb.SetValue(s, 1, 2, 3.0); wb.SetFormula(s, 1, 3, "A1*10"); wb.SetValue(s, 5, 1, 102.0);
+        });
+        wb.PasteSpecial(wb.Copy(s, 20, 1, 22, 2), s, 20, 5, PasteWhat.All, PasteOp.None, true);   // A20:B22 -> E20:G21
+        Assert.Equal("E20*2", wb.EditText(s, 21, 5).TrimStart('=')); Assert.Equal("F20*2+$E$20", wb.EditText(s, 21, 6).TrimStart('=')); Assert.Equal("G20*2", wb.EditText(s, 21, 7).TrimStart('='));
+        Assert.Equal(2.0, s.GetValue(21, 5)); Assert.Equal(5.0, s.GetValue(21, 6)); Assert.Equal(6.0, s.GetValue(21, 7));
+        wb.PasteSpecial(wb.Copy(s, 1, 1, 1, 3), s, 5, 1, PasteWhat.All, PasteOp.Add, false);     // somma con origine formula su cella vuota
+        Assert.Equal("0+(A5*10)", wb.EditText(s, 5, 3).TrimStart('=')); Assert.Equal(1040.0, s.GetValue(5, 3) is double d ? d : -1);
     }
 }

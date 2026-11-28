@@ -128,6 +128,27 @@ public static class FormulaText
         });
     }
 
+    /// <summary>Incolla con Trasponi: i riferimenti (relativi e assoluti) interamente dentro l'area copiata passano alla posizione trasposta nell'area di arrivo
+    /// (riga e colonna si scambiano, anche i segni $); quelli fuori dall'area seguono lo spostamento normale (dr, dc) della cella.</summary>
+    public static string TransposeRefs(string formula, string srcSheet, int sr1, int sc1, int sr2, int sc2, int destRow, int destCol, int dr, int dc)
+    {
+        List<Token> toks;
+        try { toks = Lexer.Tokenize(formula); } catch (FormatException) { return formula; }
+        return Rebuild(formula, toks, t =>
+        {
+            if (t.Kind != T.Ref) return null;
+            var r = t.Ref!;
+            var b = r.IsRange ? r.B : r.A;
+            bool sameSheet = r.Sheet == null || string.Equals(r.Sheet, srcSheet, StringComparison.OrdinalIgnoreCase);
+            bool inside = sameSheet && r.A.Row != 0 && r.A.Col != 0 && b.Row != 0 && b.Col != 0
+                && Math.Min(r.A.Row, b.Row) >= sr1 && Math.Max(r.A.Row, b.Row) <= sr2 && Math.Min(r.A.Col, b.Col) >= sc1 && Math.Max(r.A.Col, b.Col) <= sc2;
+            if (!inside) return r.Shifted(dr, dc)?.Text() ?? "#REF!";
+            RefPart M(RefPart p) => new() { Row = destRow + (p.Col - sc1), Col = destCol + (p.Row - sr1), AbsRow = p.AbsCol, AbsCol = p.AbsRow };
+            var n = new RefToken { Sheet = r.Sheet, IsRange = r.IsRange, A = M(r.A), B = r.IsRange ? M(r.B) : default };
+            return n.Text();
+        });
+    }
+
     /// <summary>Riscrive i riferimenti strutturati (Tab[Col], [@Col]); map riceve il testo del riferimento e restituisce il sostituto, null = invariato.</summary>
     public static string MapStruct(string formula, Func<string, string?> map)
     {

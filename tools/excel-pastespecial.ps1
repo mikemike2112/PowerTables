@@ -20,7 +20,7 @@ try {
         try {
             $cell = $ws.Range($addr)
             if ($txt.StartsWith('=')) { $cell.Formula = $txt }
-            else { $d = 0.0; if ([double]::TryParse($txt, [System.Globalization.NumberStyles]::Float, $inv, [ref]$d)) { $cell.Value2 = $d } else { $cell.Value2 = $txt } }
+            else { $d = 0.0; if ([double]::TryParse($txt, [System.Globalization.NumberStyles]::Float, $inv, [ref]$d)) { $cell.Value2 = $d } else { $cell.Formula = $txt } }   # ponytail: testo via .Formula (Value2 = stringa dà "cast non valido" via COM in PS 5.1)
             $res.log += ("setup " + $addr + " = " + $txt + " ok")
         } catch { $res.log += ("setup " + $addr + " = '" + $txt + "' ERRORE " + $_.Exception.Message); throw ("setup fallito su " + $addr + " = '" + $txt + "': " + $_.Exception.Message) }
     }
@@ -28,7 +28,7 @@ try {
         [void]$ws.Range([string]$o.src).Copy()
         $r = $ws.Range([string]$o.dst).PasteSpecial([int]$o.what, [int]$o.op, $false, [bool]$o.tr)
         $res.log += ("paste " + $o.src + " -> " + $o.dst + " = " + $r)
-        $xl.CutCopyMode = 0
+        # ponytail: CutCopyMode non resettato (l'interop tipizzato rifiuta 0/$false); la copia successiva sovrascrive gli appunti
     }
     $xl.CalculateFull()
     foreach ($rng in $outList) {
