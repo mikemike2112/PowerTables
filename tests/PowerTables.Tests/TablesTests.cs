@@ -135,4 +135,32 @@ public class TablesTests
         Assert.Equal("SUM(Dati[[#This Row],[Qta]],A1)", PowerTables.Core.Formulas.FormulaText.FromUser("SOMMA(Dati[[#Questa riga];[Qta]];A1)"));
         Assert.Throws<PowerTables.Core.Formulas.UnsupportedEx>(() => PowerTables.Core.Formulas.Evaluator.EvalFormula("[1]Foglio1!A1", null!));   // cartella esterna: resta non supportata
     }
+
+    [Fact]
+    public void StructuredReferencesFollowColumnAndTableRenameAndConversion()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0]; var o = wb.AddSheet("Altro");
+        wb.Do("x", () =>
+        {
+            wb.SetValue(s, 1, 1, "Qta"); wb.SetValue(s, 1, 2, "Calc");
+            wb.SetValue(s, 2, 1, 5.0); wb.SetValue(s, 3, 1, 7.0);
+            wb.SetFormula(s, 2, 2, "[@Qta]*2"); wb.SetFormula(s, 3, 2, "[@Qta]*2");
+            wb.SetFormula(s, 1, 4, "SUM(Dati[Qta])"); wb.SetFormula(o, 1, 1, "SUM(Dati[[#Data],[Qta]])+SUM(Dati[Calc])");
+        });
+        wb.CreateTable(s, 1, 1, 3, 2, true, null, "Dati");
+        string F(Sheet sh, int r, int c) => wb.EditText(sh, r, c).TrimStart('=');
+        wb.Do("h", () => wb.SetValue(s, 1, 1, "Q tà"));                    // intestazione cambiata a mano
+        Assert.Equal("SUM(Dati[Q tà])", F(s, 1, 4)); Assert.Equal("[@[Q tà]]*2", F(s, 2, 2));
+        Assert.Equal("SUM(Dati[[#Data],[Q tà]])+SUM(Dati[Calc])", F(o, 1, 1)); Assert.Equal(12.0, s.GetValue(1, 4)); Assert.Equal(36.0, o.GetValue(1, 1));
+        wb.Undo(); Assert.Equal("SUM(Dati[Qta])", F(s, 1, 4)); Assert.Equal("[@Qta]*2", F(s, 2, 2));
+        wb.RenameTable(s, s.Tables[0], "Vendite");
+        Assert.Equal("SUM(Vendite[Qta])", F(s, 1, 4)); Assert.Equal("[@Qta]*2", F(s, 2, 2)); Assert.Equal(36.0, o.GetValue(1, 1));
+        Assert.Throws<ArgumentException>(() => wb.RenameTable(s, s.Tables[0], "A1"));
+        wb.Undo(); Assert.Equal("Dati", s.Tables[0].Name); Assert.Equal("SUM(Dati[Qta])", F(s, 1, 4));
+        wb.RenameTable(s, s.Tables[0], "Vendite");
+        wb.RemoveTable(s, s.Tables[0]);                                    // converti in intervallo: riferimenti A1
+        Assert.Equal("SUM(A2:A3)", F(s, 1, 4)); Assert.Equal("A2*2", F(s, 2, 2)); Assert.Equal("SUM(A2:A3)+SUM(B2:B3)", F(o, 1, 1).Replace("S!", "").Replace(s.Name + "!", ""));
+        Assert.Equal(12.0, s.GetValue(1, 4));
+        wb.Undo(); Assert.Equal("SUM(Vendite[Qta])", F(s, 1, 4)); Assert.Single(s.Tables);
+    }
 }

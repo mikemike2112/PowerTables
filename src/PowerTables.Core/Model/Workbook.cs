@@ -128,6 +128,7 @@ public sealed partial class Workbook
         if (old.Kind == nc.Kind && old.Num.Equals(nc.Num) && Equals(old.Obj, nc.Obj) && old.Style == nc.Style && ReferenceEquals(old.F, nc.F)) return;
         _tx?.Cells.Add(new CellChange(s, k, old, nc));
         RawWrite(s, k, nc);
+        if (_tx != null && s.Tables.Count > 0 && old.Kind == CellKind.Str && nc.Kind == CellKind.Str && old.Obj is string os && nc.Obj is string ns2 && os != ns2) HeaderRenamed(s, row, col, os, ns2);
     }
 
     void RawWrite(Sheet s, long k, Cell nc)

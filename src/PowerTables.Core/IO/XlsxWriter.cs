@@ -461,6 +461,7 @@ public static partial class XlsxWriter
             var tn = doc.Root!.Name.Namespace;
             string area = Addr.A1(t.R1, t.C1) + ":" + Addr.A1(t.R2, t.C2);
             bool changed = false;
+            if ((string?)doc.Root.Attribute("displayName") != t.Name) { doc.Root.SetAttributeValue("displayName", t.Name); doc.Root.SetAttributeValue("name", t.Name); changed = true; }   // tabella rinominata
             if ((string?)doc.Root.Attribute("ref") != area) { doc.Root.SetAttributeValue("ref", area); if (doc.Root.Element(tn + "autoFilter") is { } af) af.SetAttributeValue("ref", area); changed = true; }
             var cols = doc.Root.Element(tn + "tableColumns")?.Elements(tn + "tableColumn").ToList();
             if (cols != null && !t.NoHeader && cols.Count == t.C2 - t.C1 + 1)

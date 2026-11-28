@@ -82,11 +82,71 @@ public sealed partial class Workbook
         for (int i = 1; ; i++) { var n = "Tabella" + i; if (!Sheets.Any(x => x.Tables.Any(t => t.Name.Equals(n, StringComparison.OrdinalIgnoreCase))) && !Names.ContainsKey(n)) return n; }
     }
 
-    /// <summary>Converte in intervallo: l'area resta con i dati, senza lo stile della tabella.</summary>
+    /// <summary>Riscrive i riferimenti strutturati di tutte le formule (da chiamare dentro una transazione): map(foglio, riga, colonna, testo) → sostituto o null.</summary>
+    void RewriteStructRefs(Func<Sheet, int, int, string, string?> map)
+    {
+        var upd = new List<(Sheet S, int R, int C, Cell Cell, string Text)>();
+        foreach (var sh in Sheets)
+            foreach (var kv in sh.Cells)
+                if (kv.Value.F is { Opaque: false } f && f.Text.Contains('['))
+                {
+                    int r = Addr.Row(kv.Key), c = Addr.Col(kv.Key); var shh = sh;
+                    string nt = Formulas.FormulaText.MapStruct(f.Text, tx => map(shh, r, c, tx));
+                    if (nt != f.Text) upd.Add((sh, r, c, kv.Value, nt));
+                }
+        foreach (var (sh, r, c, cell, nt) in upd) { var x = cell; x.F = new FormulaInfo { Text = nt, CellAttrs = cell.F!.CellAttrs }; Write(sh, r, c, x); }
+    }
+
+    /// <summary>Converte in intervallo: l'area resta con i dati, senza lo stile della tabella; i riferimenti strutturati diventano riferimenti A1 (come Excel).</summary>
     public void RemoveTable(Sheet s, TableDef t)
     {
         if (!s.Tables.Contains(t)) return;
-        ChangeSections(s, "Converti in intervallo", () => s.Tables.RemoveAll(x => x.Name == t.Name));
+        ChangeSections(s, "Converti in intervallo", () =>
+        {
+            RewriteStructRefs((sh, r, c, text) =>
+            {
+                int ix = text.IndexOf('[');
+                if (ix == 0 ? !(ReferenceEquals(sh, s) && TableAt(sh, r, c) == t) : !string.Equals(text[..ix], t.Name, StringComparison.OrdinalIgnoreCase)) return null;
+                try
+                {
+                    var rr = Formulas.StructRef.Resolve(text, this, sh, r, c);
+                    string a = rr.IsSingle ? Addr.A1(rr.R1, rr.C1) : Addr.A1(rr.R1, rr.C1) + ":" + Addr.A1(rr.R2, rr.C2);
+                    return ReferenceEquals(rr.Sheet, sh) ? a : Formulas.Lexer.QuoteSheet(rr.Sheet.Name) + "!" + a;
+                }
+                catch (Formulas.ExcelEx) { return "#REF!"; }
+            });
+            s.Tables.RemoveAll(x => x.Name == t.Name);
+        });
+    }
+
+    /// <summary>Rinomina la tabella aggiornando i riferimenti strutturati che la citano (annullabile).</summary>
+    public void RenameTable(Sheet s, TableDef t, string newName)
+    {
+        newName = newName.Trim();
+        if (string.Equals(t.Name, newName, StringComparison.Ordinal)) return;
+        if (ValidateName(newName) is { } err) throw new ArgumentException(err.Replace("Il nome", "Il nome della tabella"));
+        if (Sheets.Any(x => x.Tables.Any(o => o != t && string.Equals(o.Name, newName, StringComparison.OrdinalIgnoreCase))) || Names.ContainsKey(newName)) throw new ArgumentException("Esiste già una tabella o un nome con questo nome.");
+        string old = t.Name;
+        ChangeSections(s, "Rinomina tabella", () =>
+        {
+            RewriteStructRefs((_, _, _, text) => text.StartsWith(old + "[", StringComparison.OrdinalIgnoreCase) ? newName + text[old.Length..] : null);
+            foreach (var x in s.Tables.Where(x => x.Name == old)) { x.Name = newName; x.Dirty = true; }
+            InvalidateGraph();
+        });
+    }
+
+    /// <summary>Intestazione di tabella cambiata a mano: i riferimenti strutturati alla colonna seguono il nuovo nome.</summary>
+    void HeaderRenamed(Sheet s, int row, int col, string oldName, string newName)
+    {
+        var t = s.Tables.FirstOrDefault(x => !x.NoHeader && x.R1 == row && col >= x.C1 && col <= x.C2);
+        if (t == null || oldName.Length == 0 || newName.Length == 0) return;
+        RewriteStructRefs((sh, r, c, text) =>
+        {
+            int ix = text.IndexOf('[');
+            if (ix == 0 ? !(ReferenceEquals(sh, s) && TableAt(sh, r, c) == t) : !string.Equals(text[..ix], t.Name, StringComparison.OrdinalIgnoreCase)) return null;
+            string nt = Formulas.FormulaText.RenameColumnRef(text, oldName, newName);
+            return nt == text ? null : nt;
+        });
     }
 
     void AdjustTables(Sheet s, bool rows, int at, int count)

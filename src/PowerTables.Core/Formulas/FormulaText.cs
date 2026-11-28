@@ -128,6 +128,28 @@ public static class FormulaText
         });
     }
 
+    /// <summary>Riscrive i riferimenti strutturati (Tab[Col], [@Col]); map riceve il testo del riferimento e restituisce il sostituto, null = invariato.</summary>
+    public static string MapStruct(string formula, Func<string, string?> map)
+    {
+        if (!formula.Contains('[')) return formula;
+        List<Token> toks;
+        try { toks = Lexer.Tokenize(formula); } catch (FormatException) { return formula; }
+        return Rebuild(formula, toks, t => t.Kind == T.Tbl ? map(t.Text) : null);
+    }
+
+    /// <summary>Nome di colonna nella forma dei riferimenti strutturati (apice davanti a [ ] # ').</summary>
+    public static string EscapeColumn(string n) => System.Text.RegularExpressions.Regex.Replace(n, @"([\[\]#'])", "'$1");
+
+    /// <summary>Rinomina una colonna dentro il testo di un riferimento strutturato.</summary>
+    public static string RenameColumnRef(string text, string oldCol, string newCol)
+    {
+        string o = System.Text.RegularExpressions.Regex.Escape(EscapeColumn(oldCol)), n = EscapeColumn(newCol).Replace("$", "$$");
+        bool simple = newCol.All(ch => char.IsLetterOrDigit(ch) || ch == '_');
+        var opt = System.Text.RegularExpressions.RegexOptions.IgnoreCase;
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"\[@" + o + @"\]", simple ? "[@" + n + "]" : "[@[" + n + "]]", opt);
+        return System.Text.RegularExpressions.Regex.Replace(text, @"\[" + o + @"\]", "[" + n + "]", opt);
+    }
+
     /// <summary>I riferimenti a un foglio eliminato diventano #REF!.</summary>
     public static string DeleteSheet(string formula, string name)
     {
