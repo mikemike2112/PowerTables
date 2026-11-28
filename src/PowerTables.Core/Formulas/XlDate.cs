@@ -32,8 +32,18 @@ public static class XlDate
 
     static readonly long Epoch = DaysFromCivil(1899, 12, 30);
 
+    /// <summary>Sistema 1904 (file nati su Mac): il serial 0 è il 1/1/1904. ponytail: stato globale, un solo documento attivo per processo (l'app lo imposta all'apertura) → da passare nel contesto se servissero più cartelle in parallelo.</summary>
+    public static bool Is1904;
+    const int Shift1904 = 1462;
+
     /// <summary>Serial da anno/mese/giorno (mese e giorno possono essere fuori intervallo). NaN se non valido.</summary>
     public static double ToSerial(long y, long m, long d)
+    {
+        double s0 = ToSerial1900(y, m, d);
+        return Is1904 ? (double.IsNaN(s0) || s0 < Shift1904 ? double.NaN : s0 - Shift1904) : s0;
+    }
+
+    static double ToSerial1900(long y, long m, long d)
     {
         if (y < 0 || y > 9999) return double.NaN;
         if (y < 1900) y += 1900;
@@ -49,7 +59,7 @@ public static class XlDate
 
     public static (int y, int m, int d) FromSerial(double serial)
     {
-        long n = (long)Math.Floor(serial);
+        long n = (long)Math.Floor(serial) + (Is1904 ? Shift1904 : 0);
         if (n < 1) return (1900, 1, 0);
         if (n < 60) return n <= 31 ? (1900, 1, (int)n) : (1900, 2, (int)(n - 31));
         if (n == 60) return (1900, 2, 29);
@@ -59,7 +69,7 @@ public static class XlDate
     /// <summary>1=domenica … 7=sabato (il 1/1/1900 è "domenica" secondo Excel).</summary>
     public static int DayOfWeek(double serial)
     {
-        long n = (long)Math.Floor(serial);
+        long n = (long)Math.Floor(serial) + (Is1904 ? Shift1904 : 0);
         return (int)(((n - 1) % 7 + 7) % 7) + 1;
     }
 

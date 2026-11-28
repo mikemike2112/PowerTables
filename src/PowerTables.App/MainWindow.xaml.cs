@@ -85,6 +85,7 @@ public partial class MainWindow : Window
     {
         if (Wb != null) Wb.Changed -= OnChanged;
         Wb = wb; wb.Changed += OnChanged;
+        Core.Formulas.XlDate.Is1904 = wb.Date1904;
         G.Attach(wb, wb.Sheets[0]);
         G.Culture = Ci;
         RebuildSheetTabs(); RefreshBar(); UpdateTitle();

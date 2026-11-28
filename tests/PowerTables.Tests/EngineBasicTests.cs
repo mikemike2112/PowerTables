@@ -113,3 +113,24 @@ public class Scratch
         XlsxWriter.Save(wb, @"C:\dev\powertables\tests\work\first.xlsx");
     }
 }
+
+/// <summary>Stato globale XlDate.Is1904: collezione non parallela per non disturbare gli altri test.</summary>
+[Collection("UiCollection")]
+public class Date1904Tests
+{
+    [Fact]
+    public void Workbook1904_DatesUseThe1904Epoch()
+    {
+        XlDate.Is1904 = true;
+        try
+        {
+            var wb = new Workbook(); var s = wb.AddSheet("S");
+            wb.Do("t", () => { wb.SetFormula(s, 1, 1, "DATE(2024,3,15)"); wb.SetFormula(s, 1, 2, "YEAR(43904)*10000+MONTH(43904)*100+DAY(43904)"); wb.SetFormula(s, 1, 3, "TEXT(0,\"yyyy-mm-dd\")"); wb.SetFormula(s, 1, 4, "WEEKDAY(0)"); });
+            Assert.Equal(43904.0, s.GetValue(1, 1));
+            Assert.Equal(20240315.0, s.GetValue(1, 2));
+            Assert.Equal("1904-01-01", s.GetValue(1, 3));
+            Assert.Equal(6.0, s.GetValue(1, 4));   // 1/1/1904 era un venerdì
+        }
+        finally { XlDate.Is1904 = false; }
+    }
+}
