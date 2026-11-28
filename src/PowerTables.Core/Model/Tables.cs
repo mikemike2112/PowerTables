@@ -93,7 +93,7 @@ public sealed partial class Workbook
         foreach (var t in s.Tables.ToList())
         {
             var sp = Formulas.FormulaText.MapSpan(rows ? t.R1 : t.C1, rows ? t.R2 : t.C2, at, count);
-            if (sp == null) { s.Tables.Remove(t); continue; }
+            if (sp == null || (rows && !t.NoHeader && (count < 0 && t.R1 >= at && t.R1 < at - count || sp.Value.Hi <= sp.Value.Lo))) { s.Tables.Remove(t); continue; }   // riga intestazione eliminata o nessuna riga di dati: la tabella diventa intervallo (la più sicura: Excel non la riparerebbe)
             if (rows) { if (t.R1 != sp.Value.Lo || t.R2 != sp.Value.Hi) { t.R1 = sp.Value.Lo; t.R2 = sp.Value.Hi; t.Dirty = true; } }
             else if (t.C1 != sp.Value.Lo || t.C2 != sp.Value.Hi) { t.C1 = sp.Value.Lo; t.C2 = sp.Value.Hi; t.Dirty = true; }
         }

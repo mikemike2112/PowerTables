@@ -75,7 +75,8 @@ public sealed partial class Workbook
     {
         int dr = r - clip.Row, dc = c - clip.Col;
         int r2 = Math.Min(Addr.MaxRow, r + clip.Rows - 1), c2 = Math.Min(Addr.MaxCol, c + clip.Cols - 1);
-        bool moveRefs = clip.Cut && !valuesOnly && ReferenceEquals(clip.Source, s);
+        bool moveRefs = clip.Cut && !valuesOnly, same = ReferenceEquals(clip.Source, s);
+        int sr1 = clip.Row, sc1 = clip.Col, sr2 = clip.Row + clip.Rows - 1, sc2 = clip.Col + clip.Cols - 1;
         Do("Incolla", () =>
         {
             for (int i = 0; i <= r2 - r; i++)
@@ -86,13 +87,13 @@ public sealed partial class Workbook
                     if (src.F != null)
                     {
                         if (valuesOnly || src.F.Opaque) nc.F = null;
-                        else if (moveRefs) nc.F = new FormulaInfo { Text = src.F.Text, CellAttrs = src.F.CellAttrs };   // taglia: le formule spostate non cambiano i propri riferimenti
+                        else if (moveRefs) nc.F = new FormulaInfo { Text = same ? src.F.Text : FormulaText.MoveRefs(src.F.Text, clip.Source.Name, clip.Source.Name, s.Name, sr1, sc1, sr2, sc2, dr, dc, s.Name), CellAttrs = src.F.CellAttrs };   // taglia: le formule spostate mantengono i riferimenti (con prefisso del foglio d'origine se cambiano foglio)
                         else nc.F = new FormulaInfo { Text = FormulaText.Shift(src.F.Text, dr, dc) };
                     }
                     if (valuesOnly) nc.Style = s.Get(r + i, c + j).Style;
                     Write(s, r + i, c + j, nc);
                 }
-            if (clip.Cut && ReferenceEquals(clip.Source, s) is var same)
+            if (clip.Cut)
             {
                 for (int i = 0; i < clip.Rows; i++)
                     for (int j = 0; j < clip.Cols; j++)
@@ -101,14 +102,14 @@ public sealed partial class Workbook
                         if (sr >= r && sr <= r2 && sc >= c && sc <= c2 && same) continue;
                         Write(clip.Source, sr, sc, default);
                     }
-                if (moveRefs)   // ponytail: solo nello stesso foglio; da un foglio all'altro i riferimenti non seguono → prefisso foglio
+                if (moveRefs)
                 {
                     var upd = new List<(Sheet S, int R, int C, Cell Cell, string Text)>();
                     foreach (var sh in Sheets)
                         foreach (var kv in sh.Cells)
                             if (kv.Value.F is { Opaque: false } f)
                             {
-                                string nt = FormulaText.MoveRefs(f.Text, sh.Name, s.Name, clip.Row, clip.Col, clip.Row + clip.Rows - 1, clip.Col + clip.Cols - 1, dr, dc);
+                                string nt = FormulaText.MoveRefs(f.Text, sh.Name, clip.Source.Name, s.Name, sr1, sc1, sr2, sc2, dr, dc);
                                 if (nt != f.Text) upd.Add((sh, Addr.Row(kv.Key), Addr.Col(kv.Key), kv.Value, nt));
                             }
                     foreach (var (sh, ur, uc, cell, nt) in upd) { var x = cell; x.F = new FormulaInfo { Text = nt, CellAttrs = cell.F!.CellAttrs }; Write(sh, ur, uc, x); }

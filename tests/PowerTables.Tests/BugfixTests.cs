@@ -91,4 +91,44 @@ public class BugfixTests
         wb.SetValidation(s, 2, 1, 2, 1, new DvSpec("list", "between", "$Z$1:$Z$3", ShowError: true));   // origine vuota
         Assert.Null(wb.CheckInput(s, 2, 1, "qualsiasi"));
     }
+
+    [Fact]
+    public void CutPasteAcrossSheetsKeepsAndFollowsReferences()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0]; var t = wb.AddSheet("Altro");
+        wb.Do("x", () =>
+        {
+            wb.SetValue(s, 1, 1, 5.0); wb.SetValue(s, 2, 1, 7.0);
+            wb.SetFormula(s, 1, 2, "A1+A2");     // B1: A1 dentro il blocco, A2 fuori
+            wb.SetFormula(s, 1, 4, "A1*2");      // D1 resta: deve seguire A1
+            wb.SetFormula(t, 1, 1, "'" + s.Name + "'!A1+1");   // altro foglio: deve seguire
+        });
+        wb.Paste(wb.Copy(s, 1, 1, 1, 2, true), t, 4, 1);   // taglia A1:B1 → Altro!A4:B4
+        Assert.Equal(5.0, t.GetValue(4, 1));
+        Assert.Equal($"A4+{Lexer_Q(s.Name)}!A2", wb.EditText(t, 4, 2).TrimStart('='));
+        Assert.Equal("Altro!A4*2", wb.EditText(s, 1, 4).TrimStart('='));
+        Assert.Equal("A4+1", wb.EditText(t, 1, 1).TrimStart('='));
+        Assert.Equal(12.0, t.GetValue(4, 2)); Assert.Equal(10.0, s.GetValue(1, 4));
+    }
+    static string Lexer_Q(string n) => n.All(char.IsLetterOrDigit) ? n : "'" + n + "'";
+
+    [Fact]
+    public void DeletingTableHeaderRowRemovesTableAndFileReopens()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        wb.Do("x", () => { wb.SetValue(s, 1, 1, "A"); wb.SetValue(s, 1, 2, "B"); wb.SetValue(s, 2, 1, 1.0); wb.SetValue(s, 2, 2, 2.0); wb.SetValue(s, 3, 1, 3.0); });
+        wb.CreateTable(s, 1, 1, 3, 2, true);
+        string p = Tmp("tbl.xlsx"); XlsxWriter.Save(wb, p);
+        var wb2 = XlsxReader.Open(p); var s2 = wb2.Sheets[0];
+        Assert.Single(s2.Tables);
+        wb2.DeleteLines(s2, true, 1, 1);          // via l'intestazione
+        Assert.Empty(s2.Tables);
+        XlsxWriter.Save(wb2, p);
+        var wb3 = XlsxReader.Open(p);
+        Assert.Empty(wb3.Sheets[0].Tables); Assert.Equal(1.0, wb3.Sheets[0].GetValue(1, 1));
+        wb2.Undo(); Assert.Single(s2.Tables);     // annullabile
+        // eliminare tutte le righe di dati lascia solo l'intestazione: tabella tolta
+        wb2.DeleteLines(s2, true, 2, 2);
+        Assert.Empty(s2.Tables);
+    }
 }

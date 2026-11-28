@@ -168,22 +168,34 @@ public static class FormulaText
         });
     }
 
-    /// <summary>Taglia/incolla nello stesso foglio: i riferimenti (anche assoluti) che puntano interamente dentro il blocco spostato seguono il blocco; gli altri restano.</summary>
-    public static string MoveRefs(string formula, string ctx, string target, int r1, int c1, int r2, int c2, int dr, int dc)
+    /// <summary>
+    /// Taglia/incolla: i riferimenti (anche assoluti) a <paramref name="src"/> che puntano interamente dentro il blocco spostato seguono il blocco
+    /// (verso il foglio <paramref name="dest"/>, con prefisso se la formula sta in un altro foglio); gli altri restano.
+    /// <paramref name="ctx"/> = foglio con cui si leggono i riferimenti senza prefisso, <paramref name="host"/> = foglio dove la formula si trova dopo lo spostamento.
+    /// Una formula spostata in un altro foglio (ctx diverso da host) mantiene i riferimenti esterni al blocco aggiungendo il prefisso del foglio d'origine.
+    /// </summary>
+    public static string MoveRefs(string formula, string ctx, string src, string dest, int r1, int c1, int r2, int c2, int dr, int dc, string? host = null)
     {
+        host ??= ctx;
+        static bool Eq(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
         List<Token> toks;
         try { toks = Lexer.Tokenize(formula); } catch (FormatException) { return formula; }
         return Rebuild(formula, toks, t =>
         {
             if (t.Kind != T.Ref) return null;
             var r = t.Ref!;
-            if (!string.Equals(r.Sheet ?? ctx, target, StringComparison.OrdinalIgnoreCase)) return null;
-            if (r.A.Row == 0 || r.A.Col == 0) return null;   // colonne/righe intere: non si spostano
-            var b = r.IsRange ? r.B : r.A;
-            if (Math.Min(r.A.Row, b.Row) < r1 || Math.Max(r.A.Row, b.Row) > r2 || Math.Min(r.A.Col, b.Col) < c1 || Math.Max(r.A.Col, b.Col) > c2) return null;
+            if (!Eq(r.Sheet ?? ctx, src)) return null;
             var n = new RefToken { Sheet = r.Sheet, IsRange = r.IsRange, A = r.A, B = r.B };
-            n.A.Row += dr; n.A.Col += dc;
-            if (r.IsRange) { n.B.Row += dr; n.B.Col += dc; }
+            var b = r.IsRange ? r.B : r.A;
+            bool inside = r.A.Row != 0 && r.A.Col != 0 && Math.Min(r.A.Row, b.Row) >= r1 && Math.Max(r.A.Row, b.Row) <= r2 && Math.Min(r.A.Col, b.Col) >= c1 && Math.Max(r.A.Col, b.Col) <= c2;
+            if (inside)
+            {
+                n.A.Row += dr; n.A.Col += dc;
+                if (r.IsRange) { n.B.Row += dr; n.B.Col += dc; }
+                n.Sheet = Eq(dest, host) ? (Eq(src, dest) ? r.Sheet : null) : dest;
+            }
+            else if (r.Sheet == null && !Eq(ctx, host)) n.Sheet = ctx;
+            else return null;
             return n.Text();
         });
     }
