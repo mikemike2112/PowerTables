@@ -61,6 +61,16 @@ File: 1.000.001 righe × 6 colonne (ID, testo, importo formattato, data, 2 formu
 
 Il grafo delle dipendenze viene costruito alla prima modifica o al ricalcolo (non all'apertura). La memoria è alta (~210 byte/cella): le stringhe di formula non sono condivise.
 
+### Foglio medio: 200.000 celle (20.000 righe x 10 colonne) con catena di 20.000 formule (Core, Release, `Perf200kTests`, categoria Load)
+
+| Misura | Valore |
+|---|---|
+| Costruzione in memoria / ricalcolo completo iniziale | 175 ms / 189 ms |
+| Salvataggio / apertura / ricalcolo completo dopo l'apertura | 528 ms / 793 ms / 111 ms |
+| Modifica della prima cella della catena (20.000 formule a valle) | 82 ms |
+| "Scorrimento": testo di 200 finestre da 45 x 12 celle a posizioni casuali | 38 ms (il disegno WPF non è misurato headless) |
+| Annulla della modifica / modifica a metà / salvataggio dopo la modifica | 64 ms / 2 ms / 480 ms |
+
 ## Confronto visivo
 
 L'esportazione PDF esiste (`PdfExport`, PDFsharp 6.2.4 MIT) ma il confronto PDF con Excel previsto dal brief **non è stato eseguito**. Osservazione visiva diretta: l'app mostra celle,
