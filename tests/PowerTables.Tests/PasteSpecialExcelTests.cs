@@ -42,6 +42,8 @@ public class PasteSpecialExcelTests
         var (code, log) = TestUtil.PsT("excel-pastespecial.ps1", 120_000, "-Spec", spec, "-Out", outp);
         Assert.True(code == 0, log);
         using var ex = TestUtil.ReadJson(outp);
+        Assert.True(ex.RootElement.GetProperty("ok").GetBoolean(), "script Excel: " + ex.RootElement.GetProperty("error"));
+        Assert.True(ex.RootElement.GetProperty("cells").GetArrayLength() > 0, "Excel non ha restituito celle; log dello script: " + ex.RootElement.GetProperty("log") + " | uscita: " + log);
         var excel = ex.RootElement.GetProperty("cells").EnumerateArray().ToDictionary(c => c.GetProperty("a").GetString()!);
 
         var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
