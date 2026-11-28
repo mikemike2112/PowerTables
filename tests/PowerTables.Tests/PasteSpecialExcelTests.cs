@@ -39,7 +39,7 @@ public class PasteSpecialExcelTests
         string dir = Path.Combine(TestUtil.Root, "tests", "work", "pastespecial"); Directory.CreateDirectory(dir);
         string spec = Path.Combine(dir, "spec.json"), outp = Path.Combine(dir, "excel.json");
         File.WriteAllText(spec, JsonSerializer.Serialize(new { setup = Setup.Select(x => new { a = x.A, f = x.F }), ops = Ops.Select(o => new { src = o.Src, dst = o.Dst, what = o.What, op = o.OpCode, tr = o.Transpose }), @out = Out }));
-        var (code, log) = TestUtil.PsT("excel-pastespecial.ps1", 120_000, "-Spec", spec, "-Out", outp);
+        var (code, log) = TestUtil.PsT("excel-pastespecial.ps1", 120_000, "-SpecPath", spec, "-Out", outp);
         Assert.True(File.Exists(outp), "lo script non ha scritto il JSON: " + log);
         using var ex = TestUtil.ReadJson(outp);
         Assert.True(ex.RootElement.GetProperty("ok").GetBoolean(), "script Excel: " + ex.RootElement.GetProperty("error") + " | log: " + ex.RootElement.GetProperty("log"));

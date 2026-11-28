@@ -1,8 +1,10 @@
 # Esegue con Excel vero (istanza privata e nascosta) una serie di Copia + Incolla speciale su un foglio preparato e scrive formule e valori delle aree indicate.
 # Specifica JSON: { setup: [{a:"A1", f:"2"}...], ops: [{src:"A1:C1", dst:"E7", what:-4104, op:-4142, tr:true}], out: ["E7:E9", ...] }
-param([Parameter(Mandatory)][string]$Spec, [Parameter(Mandatory)][string]$Out)
+param([Parameter(Mandatory)][string]$SpecPath, [Parameter(Mandatory)][string]$Out)
 . "$PSScriptRoot\Excel-Com.ps1"
-$spec = Get-Content -Raw -Path $Spec | ConvertFrom-Json
+$specObj = Get-Content -Raw -Path $SpecPath | ConvertFrom-Json
+# Windows PowerShell 5.1: ConvertFrom-Json può restituire gli array come un solo oggetto; ForEach-Object li srotola sempre
+$setupList = @($specObj.setup | ForEach-Object { $_ }); $opsList = @($specObj.ops | ForEach-Object { $_ }); $outList = @($specObj.out | ForEach-Object { $_ })
 $h = Start-Xl
 $cells = New-Object System.Collections.ArrayList
 $res = [ordered]@{ ok = $false; error = $null; log = @(); cells = $cells }
@@ -11,9 +13,9 @@ try {
     $wb = $xl.Workbooks.Add()
     $ws = $wb.Worksheets.Item(1)
     $ws.Activate()
-    $res.log += "setup=" + @($spec.setup).Count + " ops=" + @($spec.ops).Count + " out=" + @($spec.out).Count
+    $res.log += "setup=" + $setupList.Count + " ops=" + $opsList.Count + " out=" + $outList.Count
     $inv = [System.Globalization.CultureInfo]::InvariantCulture
-    foreach ($st in @($spec.setup)) {
+    foreach ($st in $setupList) {
         $addr = [string]$st.a; $txt = [string]$st.f
         try {
             $cell = $ws.Range($addr)
@@ -22,14 +24,14 @@ try {
             $res.log += ("setup " + $addr + " = " + $txt + " ok")
         } catch { $res.log += ("setup " + $addr + " = '" + $txt + "' ERRORE " + $_.Exception.Message); throw ("setup fallito su " + $addr + " = '" + $txt + "': " + $_.Exception.Message) }
     }
-    foreach ($o in @($spec.ops)) {
+    foreach ($o in $opsList) {
         [void]$ws.Range([string]$o.src).Copy()
         $r = $ws.Range([string]$o.dst).PasteSpecial([int]$o.what, [int]$o.op, $false, [bool]$o.tr)
         $res.log += ("paste " + $o.src + " -> " + $o.dst + " = " + $r)
         $xl.CutCopyMode = 0
     }
     $xl.CalculateFull()
-    foreach ($rng in @($spec.out)) {
+    foreach ($rng in $outList) {
         $rg = $ws.Range([string]$rng)
         for ($i = 1; $i -le $rg.Rows.Count; $i++) { for ($j = 1; $j -le $rg.Columns.Count; $j++) {
             $c = $rg.Cells.Item($i, $j)
