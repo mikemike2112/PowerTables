@@ -80,7 +80,8 @@ public class EngineExcelTests
             if (mine is double dm && e.GetProperty("t").GetString() == "n")
             {
                 double de = e.GetProperty("v").GetDouble();
-                if (Math.Abs(dm - de) <= 1e-9 * Math.Max(1, Math.Abs(de))) { ok++; continue; }
+                double tol = cases[i].StartsWith("IRR(") || cases[i].StartsWith("RATE(") ? 1e-6 : 1e-9;   // Excel itera fino a 1e-7: IRR/RATE non coincidono oltre
+                if (Math.Abs(dm - de) <= tol * Math.Max(1, Math.Abs(de))) { ok++; continue; }
             }
             if (mine is string sm && e.GetProperty("t").GetString() == "s" && sm == e.GetProperty("v").GetString()!.Replace(',', '.').Replace("VERO", "TRUE").Replace("FALSO", "FALSE")) { localeDiff++; continue; }
             bad.Add($"{cases[i]}  =>  mio {m}  |  Excel {x}");
