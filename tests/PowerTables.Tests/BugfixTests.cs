@@ -345,4 +345,15 @@ public class BugfixTests
         Assert.Equal($"{n}!$A$1:$A$3", t.DataVal[0].Elements().First(e => e.Name.LocalName == "formula1").Value);
         Assert.Equal($"{n}!B2", (string?)t.Links[0].Attribute("location"));
     }
+
+    [Fact]
+    public void RenameSheetRewritesArrayFormulaRawXml()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0]; var t = wb.AddSheet("Altro"); string n = s.Name;
+        t.Put(1, 1, new Cell { Kind = CellKind.Num, Num = 1, F = new FormulaInfo { Text = $"SUM({n}!A1:A2)>1", RawF = $"<f t=\"array\" ref=\"A1\">SUM({n}!A1:A2)&gt;1</f>" } });
+        wb.RenameSheet(s, "Nuovo");
+        Assert.Equal("<f t=\"array\" ref=\"A1\">SUM(Nuovo!A1:A2)&gt;1</f>", t.Get(1, 1).F!.RawF);
+        wb.Undo();
+        Assert.Contains($"{n}!A1:A2", t.Get(1, 1).F!.RawF);
+    }
 }

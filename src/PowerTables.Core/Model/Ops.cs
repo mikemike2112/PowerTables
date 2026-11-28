@@ -397,6 +397,16 @@ public sealed partial class Workbook
         });
     }
 
+    /// <summary>Testo della formula dentro l'elemento &lt;f&gt; originale (con escape XML) riscritto per la rinomina del foglio.</summary>
+    static string RenameInRaw(string raw, string old, string neu)
+    {
+        int a = raw.IndexOf('>'), b = raw.LastIndexOf("</f>", StringComparison.Ordinal);
+        if (a < 0 || b <= a || raw[a - 1] == '/') return raw;
+        string text = System.Net.WebUtility.HtmlDecode(raw[(a + 1)..b]);   // ponytail: HtmlDecode accetta anche entità HTML che XML non ha → improbabile in <f>
+        string nt = FormulaText.RenameSheet(text, old, neu);
+        return nt == text ? raw : raw[..(a + 1)] + new System.Xml.Linq.XText(nt).ToString() + raw[b..];
+    }
+
     public void RenameSheet(Sheet s, string newName)
     {
         newName = newName.Trim();
@@ -407,10 +417,11 @@ public sealed partial class Workbook
         var fch = new List<(Sheet S, long K, FormulaInfo Old, FormulaInfo New)>();
         foreach (var sh in Sheets)
             foreach (var kv in sh.Cells)
-                if (kv.Value.F is { Opaque: false } f)
+                if (kv.Value.F is { } f)
                 {
                     string nt = FormulaText.RenameSheet(f.Text, old, newName);
-                    if (nt != f.Text) fch.Add((sh, kv.Key, f, new FormulaInfo { Text = nt, CellAttrs = f.CellAttrs }));
+                    string? raw = f.RawF == null ? null : RenameInRaw(f.RawF, old, newName);   // matriciali/dinamiche: si riscrive anche l'XML originale
+                    if (nt != f.Text || raw != f.RawF) fch.Add((sh, kv.Key, f, new FormulaInfo { Text = nt, CellAttrs = f.CellAttrs, RawF = raw }));
                 }
         var oldN = new Dictionary<string, string>(Names); var oldL = new Dictionary<(int, string), string>(LocalNames);
         var oldP = Sheets.Select(x => x.PrintArea).ToArray();
