@@ -87,7 +87,7 @@ public static class XlsxReader
         {
             string name = (string?)se.Attribute("name") ?? "Foglio" + (idx + 1);
             string? rid = (string?)se.Attribute(r + "id");
-            var sh = new Sheet(name) { Book = wb, Index = idx, FileIndex = idx++, PartId = rid, OrigName = name };
+            var sh = new Sheet(name) { Book = wb, Index = idx, FileIndex = idx++, PartId = rid, OrigName = name, Hidden = (string?)se.Attribute("state") == "hidden", VeryHidden = (string?)se.Attribute("state") == "veryHidden" };
             wb.Sheets.Add(sh);
             if (rid == null || wbp.GetPartById(rid) is not WorksheetPart wsp) { sh.Loaded = false; continue; } // chartsheet ecc.: intatto
             byte[] sb;

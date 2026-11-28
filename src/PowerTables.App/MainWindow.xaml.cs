@@ -235,7 +235,7 @@ public partial class MainWindow : Window
     {
         SheetTabs.Children.Clear();
         _tabSig = string.Join('|', Wb.Sheets.Select(s => s.Name)); _lastSheetIndex = Cur?.Index ?? 0;
-        foreach (var s in Wb.Sheets)
+        foreach (var s in Wb.Sheets.Where(x => !x.Hidden && !x.VeryHidden || ReferenceEquals(x, Cur)))   // i fogli nascosti non hanno scheda
         {
             var sh = s;
             var b = new ToggleButton { Content = s.Name, IsChecked = ReferenceEquals(s, Cur), Padding = new Thickness(14, 4, 14, 4) };

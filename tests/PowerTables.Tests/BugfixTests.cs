@@ -416,4 +416,25 @@ public class BugfixTests
         Assert.Throws<InvalidOperationException>(() => wb2.InsertCells(s2, 1, 2, 1, 2, true));   // la unione attraversa la fascia
         Assert.Equal(2.0, s2.GetValue(2, 1));
     }
+
+    [Fact]
+    public void HideSheetSurvivesSaveUndoAndKeepsLastVisible()
+    {
+        string f = Tmp("hs-" + Guid.NewGuid().ToString("N") + ".xlsx");
+        try
+        {
+            var wb = XlsxWriter.CreateNew(); var a = wb.Sheets[0]; var b = wb.AddSheet("Due");
+            wb.SetSheetHidden(b, true);
+            Assert.Throws<InvalidOperationException>(() => wb.SetSheetHidden(a, true));   // l'ultimo visibile resta
+            XlsxWriter.Save(wb, f);
+            var wb2 = XlsxReader.Open(f);
+            Assert.False(wb2.Sheets[0].Hidden); Assert.True(wb2.Sheets[1].Hidden);
+            wb2.SetSheetHidden(wb2.Sheets[1], false); wb2.Undo(); Assert.True(wb2.Sheets[1].Hidden); wb2.Redo();
+            XlsxWriter.Save(wb2, f);
+            Assert.False(XlsxReader.Open(f).Sheets[1].Hidden);
+            using var z = ZipFile.OpenRead(f);
+            Assert.DoesNotContain("hidden", new StreamReader(z.GetEntry("xl/workbook.xml")!.Open()).ReadToEnd());
+        }
+        finally { File.Delete(f); }
+    }
 }

@@ -279,7 +279,20 @@ public partial class MainWindow
             }),
             ("Rinomina...", () => RenameSheet(sh)),
             ("Sposta a sinistra", () => { Wb.MoveSheet(sh, -1); Refresh(); }),
-            ("Sposta a destra", () => { Wb.MoveSheet(sh, 1); Refresh(); }));
+            ("Sposta a destra", () => { Wb.MoveSheet(sh, 1); Refresh(); }),
+            ("Nascondi", () =>
+            {
+                try { Wb.SetSheetHidden(sh, true); }
+                catch (InvalidOperationException ex) { ThemedDialog.Notify(this, ex.Message, DialogIcon.Warning); return; }
+                if (ReferenceEquals(sh, Cur)) G.SwitchSheet(Wb.Sheets.First(x => !x.Hidden && !x.VeryHidden));
+                Refresh();
+            }),
+            ("Scopri foglio...", () =>
+            {
+                var hidden = Wb.Sheets.Where(x => x.Hidden).ToList();
+                if (hidden.Count == 0) { ThemedDialog.Notify(this, "Non ci sono fogli nascosti.", DialogIcon.Info); return; }
+                DropMenu(anchor, hidden.Select(h => ($"Scopri «{h.Name}»", (Action)(() => { Wb.SetSheetHidden(h, false); G.SwitchSheet(h); Refresh(); }))).ToArray());
+            }));
     }
 
     void ShowGridMenu()

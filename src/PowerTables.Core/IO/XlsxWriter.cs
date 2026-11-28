@@ -102,6 +102,13 @@ public static partial class XlsxWriter
             if (el != null && el.Name?.Value != sh.Name) { el.Name = sh.Name; wbChanged = true; }
             sh.OrigName = sh.Name;
         }
+        foreach (var sh in wb.Sheets)   // visibilità: solo "hidden" è gestito, "veryHidden" resta com'è
+        {
+            var el = wbRoot.Sheets?.Elements<DocumentFormat.OpenXml.Spreadsheet.Sheet>().FirstOrDefault(x => x.Id?.Value == sh.PartId);
+            if (el == null || sh.VeryHidden) continue;
+            bool now = el.State?.Value == SheetStateValues.Hidden;
+            if (now != sh.Hidden) { el.State = sh.Hidden ? SheetStateValues.Hidden : null; wbChanged = true; }
+        }
         if (wb.Sheets.Any(x => x.LineOps.Count > 0) && wbRoot.DefinedNames != null)
             foreach (var dn in wbRoot.DefinedNames.Elements<DefinedName>())
             {
@@ -115,7 +122,7 @@ public static partial class XlsxWriter
             var els = wbRoot.Sheets.Elements<DocumentFormat.OpenXml.Spreadsheet.Sheet>().ToList();
             var want = wb.Sheets.Select(x => els.FirstOrDefault(e => e.Id?.Value == x.PartId)).Where(e => e != null).Select(e => e!).ToList();
             if (!want.SequenceEqual(els)) { foreach (var e in els) e.Remove(); foreach (var e in want) wbRoot.Sheets.Append(e); wbChanged = true; wb.NamesDirty = true; }
-            if (wbRoot.BookViews?.Elements<WorkbookView>().FirstOrDefault() is { } bv && bv.ActiveTab?.Value >= (uint)wb.Sheets.Count) { bv.ActiveTab = 0; wbChanged = true; }
+            if (wbRoot.BookViews?.Elements<WorkbookView>().FirstOrDefault() is { } bv && (bv.ActiveTab?.Value >= (uint)wb.Sheets.Count || (bv.ActiveTab?.Value ?? 0) is var at && at < wb.Sheets.Count && (wb.Sheets[(int)at].Hidden || wb.Sheets[(int)at].VeryHidden))) { bv.ActiveTab = (uint)Math.Max(0, wb.Sheets.FindIndex(x => !x.Hidden && !x.VeryHidden)); wbChanged = true; }
         }
         if (wb.NamesDirty) { RewriteNames(wb, wbRoot); wbChanged = true; wb.NamesDirty = false; }
         if (wbChanged) wbRoot.Save();

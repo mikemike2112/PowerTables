@@ -53,6 +53,18 @@ public sealed partial class Workbook
         return s;
     }
 
+    /// <summary>Nasconde o scopre un foglio (annullabile). Non si nasconde l'ultimo foglio visibile.</summary>
+    public void SetSheetHidden(Sheet s, bool hide)
+    {
+        if (s.Hidden == hide || s.VeryHidden) return;
+        if (hide && Sheets.Count(x => !x.Hidden && !x.VeryHidden) <= 1) throw new InvalidOperationException("Non si può nascondere l'ultimo foglio visibile.");
+        Do(hide ? "Nascondi foglio" : "Scopri foglio", () =>
+        {
+            s.Hidden = hide;
+            AddUndo(() => s.Hidden = !hide, () => s.Hidden = hide);
+        });
+    }
+
     /// <summary>Elimina il foglio: i riferimenti a esso nelle formule e nei nomi diventano #REF!.</summary>
     public void DeleteSheet(Sheet s)
     {

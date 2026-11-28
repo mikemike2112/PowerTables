@@ -83,6 +83,8 @@ public sealed class Sheet
     internal HashSet<int> DirtyRows = [];
     public bool LayoutDirty;      // cols/merge/pane/filtro modificati
     internal string? PartId;
+    /// <summary>Foglio nascosto (state="hidden"); VeryHidden (solo da file) non si può scoprire dall'interfaccia.</summary>
+    public bool Hidden, VeryHidden;
     internal string? OrigName;        // id relazione nel workbook
     internal bool Loaded = true;
 
