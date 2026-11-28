@@ -448,8 +448,11 @@ public class BugfixTests
         Assert.Equal(20.0, s.GetValue(3, 3)); Assert.Null(s.Get(3, 3).F);
         wb.PasteSpecial(clip, s, 5, 1, PasteWhat.All, PasteOp.Add, false);           // 100+2, testo invariato, C5 vuoto+20
         Assert.Equal(102.0, s.GetValue(5, 1)); Assert.Equal("t", s.GetValue(5, 2)); Assert.Equal(20.0, s.GetValue(5, 3));
-        wb.PasteSpecial(clip, s, 7, 1, PasteWhat.All, PasteOp.None, true);           // 1x3 -> 3x1
-        Assert.Equal(2.0, s.GetValue(7, 1)); Assert.Equal(3.0, s.GetValue(8, 1)); Assert.Equal(20.0, s.GetValue(9, 1));
+        wb.PasteSpecial(clip, s, 7, 5, PasteWhat.All, PasteOp.None, true);           // 1x3 -> 3x1, la formula resta formula con i riferimenti spostati
+        Assert.Equal(2.0, s.GetValue(7, 5)); Assert.Equal(3.0, s.GetValue(8, 5)); Assert.Equal("C9*10", wb.EditText(s, 9, 5).TrimStart('='));
+        wb.Do("f", () => wb.SetFormula(s, 11, 1, "A1+1"));
+        wb.PasteSpecial(clip, s, 11, 1, PasteWhat.Values, PasteOp.Multiply, false);   // destinazione formula: =(A1+1)*2
+        Assert.Equal("(A1+1)*2", wb.EditText(s, 11, 1).TrimStart('=')); Assert.Equal(6.0, s.GetValue(11, 1));
         wb.PasteSpecial(clip, s, 3, 1, PasteWhat.Formulas, PasteOp.Divide, false);   // 2/2, 3/3, 20/20
         Assert.Equal(1.0, s.GetValue(3, 1)); Assert.Equal(1.0, s.GetValue(3, 3));
         wb.Undo(); Assert.Equal(2.0, s.GetValue(3, 1));

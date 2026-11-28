@@ -23,7 +23,7 @@ Non è stato possibile pilotare la UI con mouse/tastiera in modo automatico (nie
 - [x] P1 Inserisci/elimina righe e colonne (Home > Celle; aggiorna formule di tutti i fogli, unioni, larghezze, filtro; riferimenti eliminati → `#REF!`; annullabile; `LinesFindTests`)
 - [x] P1 Trova e sostituisci (Ctrl+F, Ctrl+H, Home > Trova e seleziona; maiuscole, cella intera, formule incluse, sostituisci tutto in un solo Annulla; `LinesFindTests`)
 - [x] P1 Inserisci/Elimina celle singole (sposta in basso/in alto/a destra/a sinistra, Home > Inserisci/Elimina; annullabile): seguono formule di tutti i fogli, nomi, aree di stampa, grafici, commenti, unioni; rifiutato su tabelle, filtri, unioni attraversate dal bordo, formule matriciali; formattazioni condizionali, convalide e collegamenti seguono (regole x14 no); gli intervalli che attraversano il bordo non si estendono (`BugfixTests`)
-- [x] P1 Incolla speciale (Incolla > Incolla speciale...: tutto/formule/valori/formati, somma/sottrai/moltiplica/dividi, trasponi; dagli appunti interni; con Trasponi o un'operazione le formule diventano valori) (`BugfixTests`)
+- [x] P1 Incolla speciale (Incolla > Incolla speciale...: tutto/formule/valori/formati, somma/sottrai/moltiplica/dividi, trasponi; dagli appunti interni; Trasponi mantiene le formule spostandone i riferimenti relativi come una copia; Operazione su una formula di destinazione la compone `=(formula)+valore`; le matriciali diventano valori) (`BugfixTests`)
 - [ ] P2 Orientamento testo, riduci per adattare
 
 ## Formule
