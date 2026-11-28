@@ -12,7 +12,16 @@ try {
     $ws = $wb.Worksheets.Item(1)
     $ws.Activate()
     $res.log += "setup=" + @($spec.setup).Count + " ops=" + @($spec.ops).Count + " out=" + @($spec.out).Count
-    foreach ($s in @($spec.setup)) { $ws.Range([string]$s.a).Formula = [string]$s.f }
+    $inv = [System.Globalization.CultureInfo]::InvariantCulture
+    foreach ($st in @($spec.setup)) {
+        $addr = [string]$st.a; $txt = [string]$st.f
+        try {
+            $cell = $ws.Range($addr)
+            if ($txt.StartsWith('=')) { $cell.Formula = $txt }
+            else { $d = 0.0; if ([double]::TryParse($txt, [System.Globalization.NumberStyles]::Float, $inv, [ref]$d)) { $cell.Value2 = $d } else { $cell.Value2 = $txt } }
+            $res.log += ("setup " + $addr + " = " + $txt + " ok")
+        } catch { $res.log += ("setup " + $addr + " = '" + $txt + "' ERRORE " + $_.Exception.Message); throw ("setup fallito su " + $addr + " = '" + $txt + "': " + $_.Exception.Message) }
+    }
     foreach ($o in @($spec.ops)) {
         [void]$ws.Range([string]$o.src).Copy()
         $r = $ws.Range([string]$o.dst).PasteSpecial([int]$o.what, [int]$o.op, $false, [bool]$o.tr)
