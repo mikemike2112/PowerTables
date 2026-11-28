@@ -106,4 +106,32 @@ public class PdfExportTests
         }
         finally { File.Delete(f); }
     }
+
+    [Fact]
+    public void DifferentFirstAndOddEvenHeadersAreChosenPerPageAndSurviveSave()
+    {
+        string f = Tmp("hf2-" + Guid.NewGuid().ToString("N") + ".xlsx"), p = Tmp("hf2.pdf");
+        try
+        {
+            var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+            wb.Do("x", () => { for (int r = 1; r <= 150; r++) wb.SetValue(s, r, 1, "Riga " + r); });
+            wb.SetHeaderFooterAll(s, true, true, ("&CDispari", "&P"), ("&CPari", "&P"), ("&CPrima", ""));
+            Assert.Equal(("&CPrima", ""), wb.HeaderFooterForPage(s, 1)); Assert.Equal(("&CPari", "&P"), wb.HeaderFooterForPage(s, 2));
+            Assert.Equal(("&CDispari", "&P"), wb.HeaderFooterForPage(s, 3));
+            Assert.True(PdfExport.Export(wb, s, p) >= 3);
+            wb.SetHeaderFooterAll(s, false, true, ("&CDispari", "&P"), ("&CPari", "&P"), ("&CPrima", ""));
+            Assert.Equal(("&CDispari", "&P"), wb.HeaderFooterForPage(s, 1));       // senza "prima pagina diversa" la 1 e' dispari
+            wb.SetHeaderFooterAll(s, true, true, ("&CDispari", "&P"), ("&CPari", "&P"), ("&CPrima", ""));
+            XlsxWriter.Save(wb, f);
+            var wb2 = XlsxReader.Open(f); var s2 = wb2.Sheets[0];
+            Assert.Equal((true, true), wb2.HeaderFooterModes(s2));
+            Assert.Equal(("&CPrima", ""), wb2.GetHeaderFooter(s2, Workbook.HfKind.First)); Assert.Equal(("&CPari", "&P"), wb2.GetHeaderFooter(s2, Workbook.HfKind.Even));
+            using (var d = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(f, false)) Assert.Empty(new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(d));
+            wb2.SetHeaderFooterAll(s2, false, false, ("", ""), ("", ""), ("", "")); Assert.Null(s2.HeaderFooter);
+            wb2.Undo(); Assert.Equal((true, true), wb2.HeaderFooterModes(s2));
+            // l'interfaccia a due valori (solo predefinita) lascia intatti gli interruttori e le altre varianti
+            wb2.SetHeaderFooter(s2, "&CNuovo", "&P"); Assert.Equal((true, true), wb2.HeaderFooterModes(s2)); Assert.Equal(("&CPari", "&P"), wb2.GetHeaderFooter(s2, Workbook.HfKind.Even));
+        }
+        finally { File.Delete(f); }
+    }
 }

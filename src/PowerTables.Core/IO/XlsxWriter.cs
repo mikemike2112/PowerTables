@@ -585,8 +585,14 @@ public static partial class XlsxWriter
         if (svs == null) { svs = new XElement(ns + "sheetViews", new XElement(ns + "sheetView", new XAttribute("workbookViewId", 0))); InsertOrdered(root, ns, svs); }
         var sv = svs.Elements(ns + "sheetView").FirstOrDefault();
         if (sv == null) { sv = new XElement(ns + "sheetView", new XAttribute("workbookViewId", 0)); svs.Add(sv); }   // <sheetViews/> vuoto in un file non fidato
-        sv.Element(ns + "pane")?.Remove();
         sv.SetAttributeValue("showGridLines", sh.ShowGridLines ? null : "0"); sv.SetAttributeValue("showRowColHeaders", sh.ShowHeadings ? null : "0");
+        // pane e selezione si riscrivono solo se il blocco riquadri è cambiato: altrimenti restano com'erano nel file (selezione, riquadri divisi, posizione di scorrimento)
+        var oldPane = sv.Element(ns + "pane");
+        bool oldFrozen = oldPane != null && (string?)oldPane.Attribute("state") is "frozen" or "frozenSplit";
+        int oldRows = oldFrozen ? (int?)oldPane!.Attribute("ySplit") ?? 0 : 0, oldCols = oldFrozen ? (int?)oldPane!.Attribute("xSplit") ?? 0 : 0;
+        if (oldRows != sh.FrozenRows || oldCols != sh.FrozenCols)
+        {
+        sv.Element(ns + "pane")?.Remove();
         foreach (var s in sv.Elements(ns + "selection").ToList()) s.Remove();
         if (sh.FrozenRows > 0 || sh.FrozenCols > 0)
         {
@@ -601,6 +607,7 @@ public static partial class XlsxWriter
             sv.Add(new XElement(ns + "selection", new XAttribute("pane", active), new XAttribute("activeCell", Addr.A1(sh.FrozenRows + 1, sh.FrozenCols + 1)), new XAttribute("sqref", Addr.A1(sh.FrozenRows + 1, sh.FrozenCols + 1))));
         }
         else sv.Add(new XElement(ns + "selection", new XAttribute("activeCell", "A1"), new XAttribute("sqref", "A1")));
+        }
         // filtro
         if (sh.Filter is { Dirty: true } f)
         {

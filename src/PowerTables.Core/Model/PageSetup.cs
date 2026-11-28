@@ -142,4 +142,48 @@ public sealed partial class Workbook
             Set(true); AddUndo(() => Set(false), () => Set(true));
         });
     }
+
+    // ---- intestazioni diverse per prima pagina e pagine pari/dispari ----
+    public enum HfKind { Odd, Even, First }
+
+    static readonly (string H, string F)[] HfNames = [("oddHeader", "oddFooter"), ("evenHeader", "evenFooter"), ("firstHeader", "firstFooter")];
+
+    /// <summary>(prima pagina diversa, pari/dispari diverse).</summary>
+    public (bool DiffFirst, bool DiffOddEven) HeaderFooterModes(Sheet s) =>
+        (s.HeaderFooter?.Attribute("differentFirst") is { } a && (a.Value is "1" or "true"), s.HeaderFooter?.Attribute("differentOddEven") is { } b && (b.Value is "1" or "true"));
+
+    public (string Header, string Footer) GetHeaderFooter(Sheet s, HfKind kind)
+    {
+        var (h, f) = HfNames[(int)kind];
+        return (s.HeaderFooter?.Element(MainX + h)?.Value ?? "", s.HeaderFooter?.Element(MainX + f)?.Value ?? "");
+    }
+
+    /// <summary>Imposta tutte le varianti (Odd = predefinita e dispari, Even = pari, First = prima pagina) e i due interruttori; le varianti non attive restano scritte ma Excel le ignora.</summary>
+    public void SetHeaderFooterAll(Sheet s, bool diffFirst, bool diffOddEven, (string H, string F) odd, (string H, string F) even, (string H, string F) first)
+    {
+        foreach (var t in new[] { odd, even, first }) if (t.H.Length > 255 || t.F.Length > 255) throw new ArgumentException("Intestazione e piè di pagina possono avere al massimo 255 caratteri.");
+        ChangeSections(s, "Intestazione e piè di pagina", () =>
+        {
+            var hf = s.HeaderFooter ??= new XElement(MainX + "headerFooter");
+            foreach (var (h, f) in HfNames) { hf.Element(MainX + h)?.Remove(); hf.Element(MainX + f)?.Remove(); }
+            var els = new List<XElement>();
+            var vals = new[] { odd, even, first };
+            for (int k = 0; k < 3; k++)
+            {
+                if (vals[k].H.Length > 0) els.Add(new XElement(MainX + HfNames[k].H, vals[k].H));
+                if (vals[k].F.Length > 0) els.Add(new XElement(MainX + HfNames[k].F, vals[k].F));
+            }
+            hf.AddFirst(els);   // ordine dello schema: odd, even, first (intestazione poi piè)
+            hf.SetAttributeValue("differentOddEven", diffOddEven ? 1 : null); hf.SetAttributeValue("differentFirst", diffFirst ? 1 : null);
+            if (!hf.HasElements && !hf.HasAttributes) s.HeaderFooter = null;
+        });
+    }
+
+    /// <summary>Testo di intestazione e piè da usare nella pagina <paramref name="page"/> (1 = prima), secondo gli interruttori del foglio.</summary>
+    public (string Header, string Footer) HeaderFooterForPage(Sheet s, int page)
+    {
+        var (first, oe) = HeaderFooterModes(s);
+        if (first && page == 1) return GetHeaderFooter(s, HfKind.First);
+        return GetHeaderFooter(s, oe && page % 2 == 0 ? HfKind.Even : HfKind.Odd);
+    }
 }

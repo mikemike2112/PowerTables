@@ -113,7 +113,7 @@ public static class PdfExport
         var (rowPages, colPages, prange) = Pages(wb, s);
         double scale = ScaleFactor(wb, s, prange, cw, ch);
         bool grid = wb.PrintGridLines(s);
-        var (hdr, ftr) = wb.GetHeaderFooter(s); int total = rowPages.Count * colPages.Count;
+        int total = rowPages.Count * colPages.Count;
 
         using var doc = new PdfDocument();
         doc.Info.Title = s.Name;
@@ -127,6 +127,7 @@ public static class PdfExport
                 DrawPage(wb, s, g, rp.From, cp.From, rp.To, cp.To, 0, 0, grid, ci);
                 g.Restore();
                 pages++;
+                var (hdr, ftr) = wb.HeaderFooterForPage(s, pages);
                 if (hdr.Length > 0) DrawHeaderFooter(wb, s, g, hdr, pages, total, left, cw, m.Header * Pt, false, ci);
                 if (ftr.Length > 0) DrawHeaderFooter(wb, s, g, ftr, pages, total, left, cw, ph - m.Footer * Pt, true, ci);
             }

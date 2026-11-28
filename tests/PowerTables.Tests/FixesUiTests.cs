@@ -167,4 +167,23 @@ public class FixesUiTests
         });
         ui.KillOwn();
     }
+
+    [Fact]
+    public void HeaderFooterDialog_FirstPageDifferent_Applies()
+    {
+        using var lk = UiLock.Acquire();
+        using var ui = UiDriver.Launch();
+        Guard(ui, "headerfooter", () =>
+        {
+            ui.ClickUntil("Tab_Layout_di_pagina", "Intestazione e piè di pagina");
+            ui.Retry(() => ui.Click("Intestazione e piè di pagina"), () => ui.Find("HfDiffFirst", 800) != null);
+            ui.SetValueId("HfHC", "Bilancio");
+            ui.Click("HfDiffFirst");                                              // spunta "Prima pagina diversa"
+            ui.InvokeId("Dlg_Ok");
+            var d = ui.DumpUntil(x => x.GetProperty("headerFooter").GetProperty("diffFirst").GetBoolean());
+            Assert.Equal("&CBilancio", d.GetProperty("headerFooter").GetProperty("odd").GetString());
+            Assert.False(d.GetProperty("headerFooter").GetProperty("diffOddEven").GetBoolean());
+        });
+        ui.KillOwn();
+    }
 }

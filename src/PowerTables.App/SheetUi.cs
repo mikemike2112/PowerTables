@@ -237,32 +237,45 @@ public partial class MainWindow
             try { Wb.SetPrintScale(Cur, pct); } catch (ArgumentException ex) { ThemedDialog.Notify(this, ex.Message, DialogIcon.Warning); }
         }));
 
-    /// <summary>Intestazione e piè di pagina: tre sezioni ciascuno; codici &P pagina, &N pagine, &D data, &T ora, &F file, &A foglio.</summary>
+    /// <summary>Intestazione e piè di pagina: tre sezioni ciascuno, in tre varianti (predefinita/dispari, pari, prima pagina); codici &P pagina, &N pagine, &D data, &T ora, &F file, &A foglio.</summary>
     void HeaderFooterDialog()
     {
-        var (h, f) = Wb.GetHeaderFooter(Cur);
-        var (hl, hc, hr) = Split(h); var (fl, fc, fr) = Split(f);
+        static string[] Parts(string h, string f) { var (a, b, c) = SplitLcr(h); var (d, e, g) = SplitLcr(f); return [a, b, c, d, e, g]; }
+        var vals = new[] { Workbook.HfKind.Odd, Workbook.HfKind.Even, Workbook.HfKind.First }.Select(k => { var (h, f) = Wb.GetHeaderFooter(Cur, k); return Parts(h, f); }).ToArray();
+        var (diffFirst, diffOe) = Wb.HeaderFooterModes(Cur);
         var d = Form("Intestazione e piè di pagina", "Codici: &P pagina, &N pagine, &D data, &T ora, &F file, &A foglio.");
-        TextBox T(string label, string val, string id) { var tb = FormText(d, label, val, id); return tb; }
-        var a = T("Intestazione: sinistra", hl, "HfHL"); var b = T("Intestazione: centro", hc, "HfHC"); var c = T("Intestazione: destra", hr, "HfHR");
-        var e = T("Piè di pagina: sinistra", fl, "HfFL"); var g = T("Piè di pagina: centro", fc, "HfFC"); var i = T("Piè di pagina: destra", fr, "HfFR");
+        var first = FormCheck(d, "Prima pagina diversa", diffFirst, "HfDiffFirst");
+        var oe = FormCheck(d, "Pagine pari e dispari diverse", diffOe, "HfDiffOddEven");
+        var which = FormCombo(d, "Variante da modificare", ["Predefinita (e pagine dispari)", "Pagine pari", "Prima pagina"], 0, "HfWhich");
+        string[] ids = ["HfHL", "HfHC", "HfHR", "HfFL", "HfFC", "HfFR"], labels = ["Intestazione: sinistra", "Intestazione: centro", "Intestazione: destra", "Piè di pagina: sinistra", "Piè di pagina: centro", "Piè di pagina: destra"];
+        var boxes = Enumerable.Range(0, 6).Select(i => FormText(d, labels[i], vals[0][i], ids[i])).ToArray();
+        int cur = 0;
+        which.SelectionChanged += (_, _) =>
+        {
+            for (int i = 0; i < 6; i++) vals[cur][i] = boxes[i].Text;
+            cur = Math.Max(0, which.SelectedIndex);
+            for (int i = 0; i < 6; i++) boxes[i].Text = vals[cur][i];
+        };
         d.AddButton("Annulla", "Cancel", cancel: true);
         d.AddButton("OK", "Ok", primary: true);
         if (d.ShowAndGet() != "Ok") return;
+        for (int i = 0; i < 6; i++) vals[cur][i] = boxes[i].Text;
         static string Join(string l, string c2, string r) => (l.Length > 0 ? "&L" + l : "") + (c2.Length > 0 ? "&C" + c2 : "") + (r.Length > 0 ? "&R" + r : "");
-        try { Wb.SetHeaderFooter(Cur, Join(a.Text, b.Text, c.Text), Join(e.Text, g.Text, i.Text)); }
+        (string, string) Pair(string[] v) => (Join(v[0], v[1], v[2]), Join(v[3], v[4], v[5]));
+        try { Wb.SetHeaderFooterAll(Cur, first.IsChecked == true, oe.IsChecked == true, Pair(vals[0]), Pair(vals[1]), Pair(vals[2])); DumpState(); }
         catch (ArgumentException ex) { ThemedDialog.Notify(this, ex.Message, DialogIcon.Warning); }
-        // sezioni di un testo nel formato di Excel, senza interpretare i codici (restano &P ecc.)
-        static (string, string, string) Split(string code)
+    }
+
+    /// <summary>Sezioni sinistra/centro/destra di un testo nel formato di Excel, senza interpretare i codici (restano &P ecc.).</summary>
+    static (string, string, string) SplitLcr(string code)
+    {
+        var parts = new[] { "", "", "" }; int cur = 1;
+        for (int k = 0; k < code.Length; k++)
         {
-            var parts = new[] { "", "", "" }; int cur = 1;
-            for (int k = 0; k < code.Length; k++)
-            {
-                if (code[k] == '&' && k + 1 < code.Length && code[k + 1] is 'L' or 'C' or 'R') { cur = "LCR".IndexOf(code[k + 1]); k++; continue; }
-                parts[cur] += code[k];
-            }
-            return (parts[0], parts[1], parts[2]);
+            if (code[k] == '&' && k + 1 < code.Length && code[k + 1] is 'L' or 'C' or 'R') { cur = "LCR".IndexOf(code[k + 1]); k++; continue; }
+            parts[cur] += code[k];
         }
+        return (parts[0], parts[1], parts[2]);
     }
 
     void OrientationMenu(Button anchor) => DropMenu(anchor, ("Verticale", () => Wb.SetOrientation(Cur, false)), ("Orizzontale", () => Wb.SetOrientation(Cur, true)));
