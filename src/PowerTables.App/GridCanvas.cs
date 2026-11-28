@@ -537,7 +537,8 @@ public sealed partial class GridCanvas : FrameworkElement
             case Key.Home: Select(ctrl ? 1 : ActiveRow, 1, shift); e.Handled = true; return;
             case Key.End when ctrl: Select(Math.Max(1, Sheet.MaxRow), Math.Max(1, Sheet.MaxCol), shift); e.Handled = true; return;
             case Key.F2: EditRequested?.Invoke(null); e.Handled = true; return;
-            case Key.Delete: case Key.Back: ClearSelection(); e.Handled = true; return;
+            case Key.Delete: ClearSelection(); e.Handled = true; return;
+            case Key.Back: EditRequested?.Invoke((char)8); e.Handled = true; return;   // come Excel: svuota la cella attiva ed entra in modifica (Esc ripristina)
             case Key.Escape: Marching = null; e.Handled = true; return;
             case Key.A when ctrl: SelectRange(1, 1, Math.Max(1, Sheet.MaxRow), Math.Max(1, Sheet.MaxCol)); e.Handled = true; return;
             case Key.C when ctrl: CopyRequested?.Invoke(); e.Handled = true; return;

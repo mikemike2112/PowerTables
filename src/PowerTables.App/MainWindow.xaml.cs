@@ -149,7 +149,7 @@ public partial class MainWindow : Window
     Workbook ImportCsvNew(string path)
     {
         var wb = XlsxWriter.CreateNew();
-        Csv.Import(wb, wb.Sheets[0], File.ReadAllText(path));
+        Csv.Import(wb, wb.Sheets[0], Csv.ReadFile(path));
         wb.Modified = true;
         return wb;
     }
@@ -446,7 +446,8 @@ public partial class MainWindow : Window
 
     void DoSort(bool asc)
     {
-        var (r1, c1, r2, c2) = CurrentRegion();
+        var (r1, c1, r2, c2) = G.Selection;
+        if (r1 == r2 && c1 == c2) (r1, c1, r2, c2) = CurrentRegion();   // una sola cella: regione corrente; selezione a blocco: solo la selezione
         if (r1 == r2) return;
         bool header = Cur.Get(r1, c1).Kind == CellKind.Str && Enumerable.Range(c1, c2 - c1 + 1).Any(c => Cur.Get(r1 + 1, c).Kind is CellKind.Num or CellKind.Bool);
         int key = Math.Clamp(G.ActiveCol, c1, c2);
@@ -549,7 +550,7 @@ public partial class MainWindow : Window
     {
         var dlg = new OpenFileDialog { Filter = "CSV (*.csv;*.txt)|*.csv;*.txt|Tutti i file|*.*" };
         if (dlg.ShowDialog(this) != true) return;
-        try { Csv.Import(Wb, Cur, File.ReadAllText(dlg.FileName)); }
+        try { Csv.Import(Wb, Cur, Csv.ReadFile(dlg.FileName)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ThemedDialog.Notify(this, "Impossibile leggere il file CSV: " + ex.Message, DialogIcon.Error, "Importazione non riuscita"); }
     }
 

@@ -37,4 +37,58 @@ public class BugfixTests
         XlsxWriter.Save(wb2, b);
         Assert.Equal(1, XlsxReader.Open(b).Sheets[0].FrozenRows);
     }
+
+    [Fact]
+    public void ReplaceDoesNotTurnNumbersIntoText()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        wb.SetValue(s, 1, 1, 123.0); wb.SetValue(s, 2, 1, 456.0); wb.SetValue(s, 3, 1, "a2b");
+        int n = wb.ReplaceAll(s, "2", "x", ci: System.Globalization.CultureInfo.InvariantCulture);   // 123 -> "1x3" non è un numero: resta
+        Assert.Equal(123.0, s.GetValue(1, 1)); Assert.Equal(456.0, s.GetValue(2, 1)); Assert.Equal("axb", s.GetValue(3, 1)); Assert.Equal(1, n);
+        wb.ReplaceAll(s, "4", "7", ci: System.Globalization.CultureInfo.InvariantCulture);   // 456 -> 756 è un numero
+        Assert.Equal(756.0, s.GetValue(2, 1));
+    }
+
+    [Fact]
+    public void CsvReadFileDetectsEncoding()
+    {
+        string p = Tmp("enc.csv");
+        File.WriteAllBytes(p, [(byte)'c', (byte)'a', (byte)'f', 0xE9]);   // Windows-1252, UTF-8 non valido
+        Assert.Equal("café", Csv.ReadFile(p));
+        File.WriteAllBytes(p, Encoding.UTF8.GetBytes("café"));
+        Assert.Equal("café", Csv.ReadFile(p));
+        File.WriteAllBytes(p, [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes("é")]);
+        Assert.Equal("é", Csv.ReadFile(p));
+    }
+
+    [Fact]
+    public void CutPasteMovesReferencesInsteadOfShifting()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        wb.Do("x", () => { wb.SetValue(s, 1, 1, 5.0); wb.SetFormula(s, 1, 2, "A1*2"); wb.SetFormula(s, 1, 4, "A1+B1"); wb.SetFormula(s, 1, 5, "SUM(A1:B1)"); });
+        var clip = wb.Copy(s, 1, 1, 1, 2, true);   // taglia A1:B1
+        wb.Paste(clip, s, 5, 1);                   // incolla in A5:B5
+        Assert.Equal(5.0, s.GetValue(5, 1));
+        Assert.Equal("A5*2", wb.EditText(s, 5, 2).TrimStart('='));
+        Assert.Equal("A5+B5", wb.EditText(s, 1, 4).TrimStart('='));
+        Assert.Equal("SUM(A5:B5)", wb.EditText(s, 1, 5).TrimStart('='));
+        Assert.Equal(15.0, s.GetValue(1, 4));
+        // formula spostata che punta fuori dal blocco: non cambia
+        wb.Do("y", () => wb.SetFormula(s, 9, 1, "C1+1"));
+        wb.Paste(wb.Copy(s, 9, 1, 9, 1, true), s, 10, 1);
+        Assert.Equal("C1+1", wb.EditText(s, 10, 1).TrimStart('='));
+        wb.Undo(); wb.Undo(); wb.Undo();
+        Assert.Equal("A1+B1", wb.EditText(s, 1, 4).TrimStart('='));
+    }
+
+    [Fact]
+    public void ValidationUnsupportedTypeOrEmptyListNeverBlocks()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+        System.Xml.Linq.XNamespace m = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        s.DataVal.Add(new System.Xml.Linq.XElement(m + "dataValidation", new System.Xml.Linq.XAttribute("type", "custom"), new System.Xml.Linq.XAttribute("showErrorMessage", 1), new System.Xml.Linq.XAttribute("sqref", "A1"), new System.Xml.Linq.XElement(m + "formula1", "ISNUMBER(A1)")));
+        Assert.Null(wb.CheckInput(s, 1, 1, "testo"));
+        wb.SetValidation(s, 2, 1, 2, 1, new DvSpec("list", "between", "$Z$1:$Z$3", ShowError: true));   // origine vuota
+        Assert.Null(wb.CheckInput(s, 2, 1, "qualsiasi"));
+    }
 }

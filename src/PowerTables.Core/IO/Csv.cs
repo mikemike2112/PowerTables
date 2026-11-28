@@ -42,6 +42,21 @@ public static class Csv
         return rows;
     }
 
+    /// <summary>Legge un file di testo: BOM (UTF-8/16) rispettato; senza BOM prima UTF-8 stretto, se non valido Windows-1252.</summary>
+    public static string ReadFile(string path)
+    {
+        var b = File.ReadAllBytes(path);
+        if (b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) return Encoding.UTF8.GetString(b, 3, b.Length - 3);
+        if (b.Length >= 2 && b[0] == 0xFF && b[1] == 0xFE) return Encoding.Unicode.GetString(b, 2, b.Length - 2);
+        if (b.Length >= 2 && b[0] == 0xFE && b[1] == 0xFF) return Encoding.BigEndianUnicode.GetString(b, 2, b.Length - 2);
+        try { return new UTF8Encoding(false, true).GetString(b); }
+        catch (DecoderFallbackException)
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            return Encoding.GetEncoding(1252).GetString(b);
+        }
+    }
+
     /// <summary>Importa in un foglio (dalla cella A1). Le celle che iniziano con '=' restano testo (niente formule da dati non fidati).</summary>
     public static void Import(Workbook wb, Sheet s, string text, char? delimiter = null, CultureInfo? ci = null)
     {

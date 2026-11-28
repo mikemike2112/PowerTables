@@ -168,6 +168,26 @@ public static class FormulaText
         });
     }
 
+    /// <summary>Taglia/incolla nello stesso foglio: i riferimenti (anche assoluti) che puntano interamente dentro il blocco spostato seguono il blocco; gli altri restano.</summary>
+    public static string MoveRefs(string formula, string ctx, string target, int r1, int c1, int r2, int c2, int dr, int dc)
+    {
+        List<Token> toks;
+        try { toks = Lexer.Tokenize(formula); } catch (FormatException) { return formula; }
+        return Rebuild(formula, toks, t =>
+        {
+            if (t.Kind != T.Ref) return null;
+            var r = t.Ref!;
+            if (!string.Equals(r.Sheet ?? ctx, target, StringComparison.OrdinalIgnoreCase)) return null;
+            if (r.A.Row == 0 || r.A.Col == 0) return null;   // colonne/righe intere: non si spostano
+            var b = r.IsRange ? r.B : r.A;
+            if (Math.Min(r.A.Row, b.Row) < r1 || Math.Max(r.A.Row, b.Row) > r2 || Math.Min(r.A.Col, b.Col) < c1 || Math.Max(r.A.Col, b.Col) > c2) return null;
+            var n = new RefToken { Sheet = r.Sheet, IsRange = r.IsRange, A = r.A, B = r.B };
+            n.A.Row += dr; n.A.Col += dc;
+            if (r.IsRange) { n.B.Row += dr; n.B.Col += dc; }
+            return n.Text();
+        });
+    }
+
     /// <summary>Aggiorna un elenco di intervalli separati da spazio (sqref); vuoto se tutto eliminato.</summary>
     public static string AdjustSqref(string sqref, bool rows, int at, int count) =>
         string.Join(' ', sqref.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => AdjustLines(x, "", "", rows, at, count)).Where(x => !x.Contains("#REF!")));

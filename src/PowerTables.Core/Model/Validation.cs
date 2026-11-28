@@ -137,11 +137,12 @@ public sealed partial class Workbook
         string msg = sp.Err is { Length: > 0 } m ? m : "Il valore immesso non è valido. Un utente ha limitato i valori che è possibile immettere in questa cella.";
         if (text.Length == 0) return sp.AllowBlank ? null : msg;
         ci ??= CultureInfo.CurrentCulture;
+        if (sp.Type is not ("list" or "whole" or "decimal" or "textLength" or "date" or "time")) return null;   // custom e altri tipi letti dal file: non controllati, mai rifiutati
         if (text[0] == '=') return null;   // ponytail: le formule digitate non vengono controllate → valutare il risultato dopo il calcolo
         if (sp.Type == "list")
         {
             var l = ValidationList(s, r, c, ci);
-            return l == null || l.Any(x => string.Equals(x, text.Trim(), StringComparison.OrdinalIgnoreCase)) ? null : msg;
+            return l == null || l.Count == 0 || l.Any(x => string.Equals(x, text.Trim(), StringComparison.OrdinalIgnoreCase)) ? null : msg;
         }
         var cx = new EvalCtx(this, s, r, c);
         double? Ev(string? f)

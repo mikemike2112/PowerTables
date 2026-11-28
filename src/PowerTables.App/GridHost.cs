@@ -42,7 +42,7 @@ public sealed partial class GridHost : Grid
         Editor.TextChanged += (_, _) => { if (Editing) { EditTextChanged?.Invoke(Editor.Text); OnEditorTextChanged(); } };
         InitFormulaEditing();
         Editor.LostKeyboardFocus += (_, e) => { if (Editing && !IsAncestorOf(e.NewFocus as DependencyObject) && !FormulaBarFocused) Commit(0, 0); };
-        Canvas.EditRequested += c => BeginEdit(c);
+        Canvas.EditRequested += c => { if (c == (char)8) BeginEdit(null, ""); else BeginEdit(c); };
         Canvas.ViewChanged += PositionEditor;
     }
 

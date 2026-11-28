@@ -266,7 +266,7 @@ public static partial class XlsxWriter
             }
             string tag = inner.Substring(s, gt - s);
             var rm = Regex.Match(tag, @"\sr=""(\d+)""");
-            int rn = rm.Success ? int.Parse(rm.Groups[1].Value) : lastRow + 1;
+            int rn = rm.Success && int.TryParse(rm.Groups[1].Value, out var rv) ? rv : lastRow + 1;   // r= illeggibile/enorme: come se mancasse
             lastRow = rn;
             res[rn] = (s, e);
             pos = e;

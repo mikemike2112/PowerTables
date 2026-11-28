@@ -75,6 +75,7 @@ public sealed partial class Workbook
     {
         int dr = r - clip.Row, dc = c - clip.Col;
         int r2 = Math.Min(Addr.MaxRow, r + clip.Rows - 1), c2 = Math.Min(Addr.MaxCol, c + clip.Cols - 1);
+        bool moveRefs = clip.Cut && !valuesOnly && ReferenceEquals(clip.Source, s);
         Do("Incolla", () =>
         {
             for (int i = 0; i <= r2 - r; i++)
@@ -85,6 +86,7 @@ public sealed partial class Workbook
                     if (src.F != null)
                     {
                         if (valuesOnly || src.F.Opaque) nc.F = null;
+                        else if (moveRefs) nc.F = new FormulaInfo { Text = src.F.Text, CellAttrs = src.F.CellAttrs };   // taglia: le formule spostate non cambiano i propri riferimenti
                         else nc.F = new FormulaInfo { Text = FormulaText.Shift(src.F.Text, dr, dc) };
                     }
                     if (valuesOnly) nc.Style = s.Get(r + i, c + j).Style;
@@ -99,6 +101,18 @@ public sealed partial class Workbook
                         if (sr >= r && sr <= r2 && sc >= c && sc <= c2 && same) continue;
                         Write(clip.Source, sr, sc, default);
                     }
+                if (moveRefs)   // ponytail: solo nello stesso foglio; da un foglio all'altro i riferimenti non seguono → prefisso foglio
+                {
+                    var upd = new List<(Sheet S, int R, int C, Cell Cell, string Text)>();
+                    foreach (var sh in Sheets)
+                        foreach (var kv in sh.Cells)
+                            if (kv.Value.F is { Opaque: false } f)
+                            {
+                                string nt = FormulaText.MoveRefs(f.Text, sh.Name, s.Name, clip.Row, clip.Col, clip.Row + clip.Rows - 1, clip.Col + clip.Cols - 1, dr, dc);
+                                if (nt != f.Text) upd.Add((sh, Addr.Row(kv.Key), Addr.Col(kv.Key), kv.Value, nt));
+                            }
+                    foreach (var (sh, ur, uc, cell, nt) in upd) { var x = cell; x.F = new FormulaInfo { Text = nt, CellAttrs = cell.F!.CellAttrs }; Write(sh, ur, uc, x); }
+                }
             }
         });
         return (r2, c2);

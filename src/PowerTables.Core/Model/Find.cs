@@ -50,6 +50,7 @@ public sealed partial class Workbook
             string t = FindText(s, r, c, ci);
             if (!Matches(t, find, matchCase, whole)) continue;
             string nt = whole ? repl : t.Replace(find, repl, cmp);
+            if (cell.F == null && cell.Kind != CellKind.Str && ParseInput(nt, ci ?? CultureInfo.CurrentCulture).Value is string) continue;   // numero/data/booleano: se il risultato non è più un valore valido la cella resta com'è (non diventa testo)
             if (nt != t) targets.Add((r, c, cell.Kind == CellKind.Str && cell.F == null ? "'" + nt : nt));
         }
         if (targets.Count == 0) return 0;
