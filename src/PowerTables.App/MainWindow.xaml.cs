@@ -201,6 +201,14 @@ public partial class MainWindow : Window
         RefreshBar(); UpdateStatus(); UpdateToggles();
     }
 
+    /// <summary>Formato &gt; Nascondi/Scopri righe o colonne della selezione.</summary>
+    void HideSelection(bool rows, bool hide)
+    {
+        var (r1, c1, r2, c2) = G.Selection;
+        Wb.HideLines(Cur, rows, rows ? r1 : c1, rows ? r2 : c2, hide);
+        G.RelayoutAll(); G.Focus();
+    }
+
     void RefreshBar()
     {
         if (Host.Editing || Cur == null) return;

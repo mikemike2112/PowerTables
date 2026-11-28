@@ -49,7 +49,8 @@ Non è stato possibile pilotare la UI con mouse/tastiera in modo automatico (nie
 - [x] P0 Più fogli (nuovo foglio, rinomina con aggiornamento delle formule), griglia on/off, tema scuro/chiaro
 - [x] P1 Nuovo/elimina/sposta/rinomina foglio annullabili (`SheetOpsTests`), Normale (unica vista)
 - [x] P1 Intestazioni on/off (nasconde le etichette, il margine resta; salvato nel file), Nuova finestra (altro processo; sullo stesso file solo se salvato) (`ViewUiTests`)
-- [ ] P1 Divisione finestra, nascondi/mostra righe-colonne-fogli da UI
+- [x] P1 Nascondi/Scopri righe e colonne (Home > Formato, annullabile, salvato; le righe nascoste da un filtro non si scoprono a mano) (`BugfixTests`)
+- [ ] P1 Divisione finestra, nascondi/mostra fogli da UI
 - [x] P1 Margini, orientamento, dimensioni carta, area di stampa, griglia in stampa, Esporta PDF e Stampa (via PDF) (`PdfExportTests`)
 - [x] P1 Layout di pagina e Anteprima interruzioni di pagina (linee tratteggiate fra le pagine, numero di pagina, area fuori stampa in grigio; non si trascinano le interruzioni) (`ViewCoreTests`, `ViewUiTests`)
 - [ ] P1 Adatta a pagine, intestazioni/piè di pagina, interruzioni manuali

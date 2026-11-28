@@ -356,4 +356,26 @@ public class BugfixTests
         wb.Undo();
         Assert.Contains($"{n}!A1:A2", t.Get(1, 1).F!.RawF);
     }
+
+    [Fact]
+    public void HideAndUnhideLinesUndoAndSurviveSave()
+    {
+        string f = Tmp("hide-" + Guid.NewGuid().ToString("N") + ".xlsx");
+        try
+        {
+            var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0];
+            wb.Do("x", () => { for (int r = 1; r <= 4; r++) wb.SetValue(s, r, 1, r * 1.0); });
+            s.RowInfoFor(4).Filtered = true; s.RowInfoFor(4).Hidden = true;      // nascosta da un filtro: non si scopre a mano
+            wb.HideLines(s, true, 2, 3, true); wb.HideLines(s, false, 2, 2, true);
+            Assert.True(s.Rows[2].Hidden && s.Rows[3].Hidden && s.Cols[2].Hidden); Assert.Equal(0, s.RowHeight(2));
+            wb.HideLines(s, true, 1, 4, false);
+            Assert.False(s.Rows[2].Hidden); Assert.True(s.Rows[4].Hidden);
+            wb.Undo(); Assert.True(s.Rows[2].Hidden && s.Rows[3].Hidden);       // annulla "Scopri"
+            XlsxWriter.Save(wb, f);
+            var s2 = XlsxReader.Open(f).Sheets[0];
+            Assert.True(s2.Rows[2].Hidden && s2.Rows[3].Hidden && s2.Cols[2].Hidden); Assert.False(s2.Rows.TryGetValue(1, out var r1) && r1.Hidden);
+            wb.Undo(); wb.Undo(); Assert.False(s.Rows[2].Hidden); Assert.False(s.Cols.TryGetValue(2, out var c2) && c2.Hidden);
+        }
+        finally { File.Delete(f); }
+    }
 }

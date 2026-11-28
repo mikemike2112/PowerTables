@@ -360,6 +360,33 @@ public sealed partial class Workbook
         });
     }
 
+    /// <summary>Nasconde/scopre righe o colonne da <paramref name="a"/> a <paramref name="b"/> (annullabile). Le righe nascoste da un filtro non si scoprono a mano.</summary>
+    public void HideLines(Sheet s, bool rows, int a, int b, bool hide)
+    {
+        if (b < a) (a, b) = (b, a);
+        int max = rows ? Addr.MaxRow : Addr.MaxCol; a = Math.Max(a, 1); b = Math.Min(b, max);
+        if (b - a > 20000 && (rows ? s.MaxRow : s.MaxCol) < b) b = Math.Max(a, rows ? s.MaxRow : s.MaxCol);   // ponytail: selezioni oltre l'area usata (righe/colonne intere) non creano migliaia di voci
+        var idx = Enumerable.Range(a, b - a + 1).Where(i => rows ? !(s.Rows.TryGetValue(i, out var ri) && ri.Filtered) : true).ToList();
+        var old = idx.Select(i => rows ? s.Rows.TryGetValue(i, out var ri) && ri.Hidden : s.Cols.TryGetValue(i, out var ci) && ci.Hidden).ToList();
+        if (old.All(h => h == hide)) return;
+        var oldMap = idx.Zip(old).ToDictionary(x => x.First, x => x.Second);
+        void Set(Func<int, bool> val)
+        {
+            foreach (var i in idx)
+            {
+                bool h = val(i);
+                if (rows) { if (!s.Rows.ContainsKey(i) && !h) continue; s.RowInfoFor(i).Hidden = h; s.MarkRowDirty(i); }
+                else { if (!s.Cols.ContainsKey(i) && !h) continue; s.ColInfoFor(i).Hidden = h; }
+            }
+            s.LayoutDirty = true;
+        }
+        Do(hide ? (rows ? "Nascondi righe" : "Nascondi colonne") : (rows ? "Scopri righe" : "Scopri colonne"), () =>
+        {
+            Set(_ => hide);
+            AddUndo(() => Set(i => oldMap[i]), () => Set(_ => hide));
+        });
+    }
+
     public void SetFreeze(Sheet s, int rows, int cols)
     {
         int or = s.FrozenRows, oc = s.FrozenCols;
