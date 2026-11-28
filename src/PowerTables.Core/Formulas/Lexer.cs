@@ -69,11 +69,13 @@ public static class Lexer
 {
     static readonly string[] ErrNames = ["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#SPILL!", "#CALC!"];
 
+    static readonly System.Text.RegularExpressions.Regex R1C1Like = new(@"^(R(\d+|\[-?\d+\])?(C(\d+|\[-?\d+\])?)?|C(\d+|\[-?\d+\])?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     public static string QuoteSheet(string s)
     {
         bool plain = s.Length > 0 && (char.IsLetter(s[0]) || s[0] == '_');
         foreach (var ch in s) if (!(char.IsLetterOrDigit(ch) || ch == '_' || ch == '.')) plain = false;
-        if (plain && Addr.TryParse(s, out _, out _)) plain = false;
+        if (plain && (Addr.TryParse(s, out _, out _) || s.Equals("TRUE", StringComparison.OrdinalIgnoreCase) || s.Equals("FALSE", StringComparison.OrdinalIgnoreCase) || R1C1Like.IsMatch(s))) plain = false;   // Excel vuole gli apici anche per TRUE/FALSE e per nomi tipo R1C1
         return plain ? s : "'" + s.Replace("'", "''") + "'";
     }
 

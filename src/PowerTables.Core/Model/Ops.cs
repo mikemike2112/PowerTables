@@ -113,6 +113,7 @@ public sealed partial class Workbook
                                 if (nt != f.Text) upd.Add((sh, Addr.Row(kv.Key), Addr.Col(kv.Key), kv.Value, nt));
                             }
                     foreach (var (sh, ur, uc, cell, nt) in upd) { var x = cell; x.F = new FormulaInfo { Text = nt, CellAttrs = cell.F!.CellAttrs }; Write(sh, ur, uc, x); }
+                    MoveBlockRefs(clip.Source, s, sr1, sc1, sr2, sc2, dr, dc);
                 }
             }
         });

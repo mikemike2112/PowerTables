@@ -131,4 +131,67 @@ public class BugfixTests
         wb2.DeleteLines(s2, true, 2, 2);
         Assert.Empty(s2.Tables);
     }
+
+    static System.Xml.Linq.XElement Dv(string type, string sqref, string f) { System.Xml.Linq.XNamespace m = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"; return new(m + "dataValidation", new System.Xml.Linq.XAttribute("type", type), new System.Xml.Linq.XAttribute("sqref", sqref), new System.Xml.Linq.XElement(m + "formula1", f)); }
+
+    [Fact]
+    public void CutPasteMovesNamesRulesAndCharts()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0]; var t = wb.AddSheet("Altro"); string n = s.Name;
+        wb.Do("x", () => { for (int r = 1; r <= 3; r++) { wb.SetValue(s, r, 1, "k" + r); wb.SetValue(s, r, 2, r * 1.0); } });
+        wb.Names["Dati"] = $"{n}!$A$1:$B$3"; wb.Names["Fuori"] = $"{n}!$A$1:$C$3";
+        s.DataVal.Add(Dv("list", "A1", "x"));                    // dentro il blocco: si sposta
+        t.DataVal.Add(Dv("list", "C1", $"{n}!$A$1:$A$3"));       // su un altro foglio: l'origine segue
+        s.CondFmt.Add(new System.Xml.Linq.XElement((System.Xml.Linq.XNamespace)"http://schemas.openxmlformats.org/spreadsheetml/2006/main" + "conditionalFormatting", new System.Xml.Linq.XAttribute("sqref", "B1:B3")));
+        wb.AddObject(s, new SheetObject { Kind = ObjKind.Chart, R1 = 1, C1 = 5, R2 = 8, C2 = 10, Chart = new ChartSpec("col", null, [new ChartSeries("S", $"{n}!$B$1:$B$3", $"{n}!$A$1:$A$3")]) });
+        wb.Paste(wb.Copy(s, 1, 1, 3, 2, true), s, 10, 4);        // A1:B3 → D10:E12
+        Assert.Equal($"{n}!$D$10:$E$12", wb.Names["Dati"]);
+        Assert.Equal($"{n}!$A$1:$C$3", wb.Names["Fuori"]);       // solo in parte nel blocco: invariato
+        Assert.Equal("D10", (string?)s.DataVal[0].Attribute("sqref"));
+        Assert.Equal($"{n}!$D$10:$D$12", t.DataVal[0].Elements().First(e => e.Name.LocalName == "formula1").Value);
+        Assert.Equal("E10:E12", (string?)s.CondFmt[0].Attribute("sqref"));
+        var ch = s.Objects.Single(o => o.Kind == ObjKind.Chart).Chart!.Series[0];
+        Assert.Equal($"{n}!$E$10:$E$12", ch.Values); Assert.Equal($"{n}!$D$10:$D$12", ch.Categories);
+        wb.Undo();
+        Assert.Equal($"{n}!$A$1:$B$3", wb.Names["Dati"]); Assert.Equal("A1", (string?)s.DataVal[0].Attribute("sqref"));
+        Assert.Equal($"{n}!$B$1:$B$3", s.Objects.Single(o => o.Kind == ObjKind.Chart).Chart!.Series[0].Values);
+    }
+
+    [Fact]
+    public void LinesUpdateNamesOtherSheetRulesAndCharts()
+    {
+        var wb = XlsxWriter.CreateNew(); var s = wb.Sheets[0]; var t = wb.AddSheet("Altro"); string n = s.Name;
+        wb.Do("x", () => { for (int r = 1; r <= 5; r++) { wb.SetValue(s, r, 1, "k" + r); wb.SetValue(s, r, 2, r * 1.0); } wb.SetFormula(t, 1, 1, $"SUM({n}!B1:B5)"); });
+        wb.Names["Dati"] = $"{n}!$A$1:$A$5";
+        t.DataVal.Add(Dv("list", "C1", $"{n}!$A$1:$A$3"));
+        wb.AddObject(s, new SheetObject { Kind = ObjKind.Chart, R1 = 4, C1 = 5, R2 = 10, C2 = 10, Chart = new ChartSpec("col", null, [new ChartSeries("S", $"{n}!$B$1:$B$3", $"{n}!$A$1:$A$3")]) });
+        wb.InsertLines(s, true, 2, 2);
+        Assert.Equal($"{n}!$A$1:$A$7", wb.Names["Dati"]);
+        Assert.Equal($"{n}!$A$1:$A$5", t.DataVal[0].Elements().First(e => e.Name.LocalName == "formula1").Value);
+        var o = s.Objects.Single(x => x.Kind == ObjKind.Chart);
+        Assert.Equal($"{n}!$B$1:$B$5", o.Chart!.Series[0].Values); Assert.Equal((6, 12), (o.R1, o.R2));
+        Assert.Equal($"SUM({n}!B1:B7)", wb.EditText(t, 1, 1).TrimStart('=')); Assert.Equal(15.0, t.GetValue(1, 1));
+        wb.Undo();
+        Assert.Equal($"{n}!$A$1:$A$5", wb.Names["Dati"]); Assert.Equal($"{n}!$A$1:$A$3", t.DataVal[0].Elements().First(e => e.Name.LocalName == "formula1").Value);
+        o = s.Objects.Single(x => x.Kind == ObjKind.Chart); Assert.Equal((4, 10), (o.R1, o.R2)); Assert.Equal($"{n}!$B$1:$B$3", o.Chart!.Series[0].Values);
+        // eliminazione dell'intero intervallo del grafico: #REF! e il file si salva e si riapre
+        wb.DeleteLines(s, true, 1, 3);
+        o = s.Objects.Single(x => x.Kind == ObjKind.Chart); Assert.Equal("#REF!", o.Chart!.Series[0].Values);
+        Assert.Equal($"SUM({n}!B1:B2)", wb.EditText(t, 1, 1).TrimStart('='));   // la formula si accorcia, non è #REF!
+        string p = Tmp("lines.xlsx"); XlsxWriter.Save(wb, p);
+        var wb2 = XlsxReader.Open(p);
+        using (var d = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(p, false)) Assert.Empty(new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(d));
+        Assert.Equal("Dati", wb2.Names.Keys.Single());
+        Assert.Equal("#REF!", wb2.Sheets[0].Objects.Single(x => x.Kind == ObjKind.Chart).Chart!.Series[0].Values);
+    }
+
+    [Theory]
+    [InlineData("R1C1", "'R1C1'")]
+    [InlineData("R", "'R'")]
+    [InlineData("c", "'c'")]
+    [InlineData("TRUE", "'TRUE'")]
+    [InlineData("Dati", "Dati")]
+    [InlineData("Rosso", "Rosso")]
+    [InlineData("a b", "'a b'")]
+    public void SheetNamesLookingLikeRefsAreQuoted(string name, string quoted) => Assert.Equal(quoted, PowerTables.Core.Formulas.Lexer.QuoteSheet(name));
 }

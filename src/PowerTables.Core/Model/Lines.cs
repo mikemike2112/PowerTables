@@ -32,6 +32,7 @@ public sealed partial class Workbook
         var oldFilterCopy = oldFilter == null ? null : new AutoFilterState { R1 = oldFilter.R1, C1 = oldFilter.C1, R2 = oldFilter.R2, C2 = oldFilter.C2, Allowed = new(oldFilter.Allowed), Dirty = true };
         int oldMaxR = s.MaxRow, oldMaxC = s.MaxCol;
         var oldCf = CloneList(s.CondFmt); var oldDv = CloneList(s.DataVal); var oldLk = CloneList(s.Links); var oldTb = s.Tables.Select(t => t.Clone()).ToList();
+        var oldOthers = Sheets.Where(x => !ReferenceEquals(x, s)).Select(x => (x, CloneList(x.CondFmt), CloneList(x.DataVal))).ToList();
 
         int Map(int v) { var m = FormulaText.MapSpan(v, v, at, count); return m == null ? 0 : m.Value.Lo; }
         long MapKey(long k, out bool gone)
@@ -54,6 +55,21 @@ public sealed partial class Workbook
             foreach (var k in LocalNames.Keys.ToList()) LocalNames[k] = FormulaText.AdjustLines(LocalNames[k], "", s.Name, rows, at, count);
         }
         void RestoreNames() { Replace(Names, oldNames); Replace(LocalNames, oldLocal); for (int i = 0; i < oldPrint.Length && i < Sheets.Count; i++) Sheets[i].PrintArea = oldPrint[i]; }
+        // grafici (riferimenti delle serie, anche di altri fogli) e ancoraggio degli oggetti di questo foglio
+        void AdjustObjects() => RemapObjects((sh, o) =>
+        {
+            var chart = MapChart(o.Chart, t => FormulaText.AdjustLines(t, sh.Name, s.Name, rows, at, count));
+            int a1 = rows ? o.R1 : o.C1, a2 = rows ? o.R2 : o.C2;
+            if (ReferenceEquals(sh, s))
+            {
+                var m = FormulaText.MapSpan(a1, a2, at, count) ?? (at, at);
+                (a1, a2) = (m.Item1, Math.Max(m.Item1, Math.Min(m.Item2, rows ? Addr.MaxRow : Addr.MaxCol)));
+            }
+            if (chart == null && a1 == (rows ? o.R1 : o.C1) && a2 == (rows ? o.R2 : o.C2)) return null;
+            var n = CloneObject(o, chart);
+            if (rows) (n.R1, n.R2) = (a1, a2); else (n.C1, n.C2) = (a1, a2);
+            return n;
+        });
         Begin(name);
         try
         {
@@ -109,6 +125,11 @@ public sealed partial class Workbook
                 }
                 s.RecomputeExtent();
                 AdjustSections(s, rows, at, count);
+                foreach (var sh in Sheets.Where(x => !ReferenceEquals(x, s)))   // convalide/formattazioni di altri fogli che puntano a questo (es. elenco da un altro foglio)
+                {
+                    foreach (var fe in sh.CondFmt.Concat(sh.DataVal).SelectMany(e => e.Descendants()).Where(x => x.Name.LocalName is "formula" or "formula1" or "formula2")) fe.Value = FormulaText.AdjustLines(fe.Value, sh.Name, s.Name, rows, at, count);
+                    sh.CfVersion++; sh.LayoutDirty = true;
+                }
                 Touch();
             }
             void Restore()
@@ -117,7 +138,7 @@ public sealed partial class Workbook
                 s.Merges.Clear(); s.Merges.AddRange(oldMerges);
                 s.Filter = oldFilterCopy == null ? null : new AutoFilterState { R1 = oldFilterCopy.R1, C1 = oldFilterCopy.C1, R2 = oldFilterCopy.R2, C2 = oldFilterCopy.C2, Allowed = new(oldFilterCopy.Allowed), Dirty = true };
                 s.MaxRow = oldMaxR; s.MaxCol = oldMaxC;
-                SetList(s.CondFmt, oldCf); SetList(s.DataVal, oldDv); SetList(s.Links, oldLk); s.CfVersion++; s.Tables.Clear(); s.Tables.AddRange(oldTb.Select(t => t.Clone()));
+                SetList(s.CondFmt, oldCf); SetList(s.DataVal, oldDv); SetList(s.Links, oldLk); s.CfVersion++; foreach (var (x, cf, dv) in oldOthers) { SetList(x.CondFmt, cf); SetList(x.DataVal, dv); x.CfVersion++; x.LayoutDirty = true; } s.Tables.Clear(); s.Tables.AddRange(oldTb.Select(t => t.Clone()));
                 Touch();
             }
             // righe da riscrivere nel file + ricalcolo di tutte le formule
@@ -133,7 +154,7 @@ public sealed partial class Workbook
                 _formulasChanged = true; FormulasChangedSinceOpen = true;
                 foreach (var sh in Sheets) foreach (var kv in sh.Cells) if (kv.Value.F != null) _changed.Add((sh, kv.Key));
             }
-            ApplyFormulas(true); Remap(); AdjustNames(); s.LineOps.Add(op);
+            ApplyFormulas(true); Remap(); AdjustNames(); AdjustObjects(); s.LineOps.Add(op);
             AddUndo(() =>
             {
                 ApplyFormulas(false); Restore(); RestoreNames();
